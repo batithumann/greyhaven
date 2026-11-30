@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
 
-export type GameSnapshot = { inventory: string[]; message: string };
+export type GameSnapshot = { inventory: string[]; message: string; dialogue: string | null };
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<GameSnapshot>({
     inventory: [],
     message: 'Welcome to Greyhaven. Explore the town.',
+    dialogue: null,
   });
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
@@ -18,7 +19,17 @@ export default function App() {
         <div className="status"><span className="status-dot" /> FIELD REPORT ACTIVE</div>
       </header>
       <section className="game-layout">
-        <div className="game-frame"><PhaserGame onSnapshot={handleSnapshot} /></div>
+        <div className="game-frame">
+          <div className="game-view">
+            <PhaserGame onSnapshot={handleSnapshot} />
+            {snapshot.dialogue !== null && (
+              <div className="dialogue-box" role="status">
+                <p>{snapshot.dialogue}</p>
+                <span><kbd>E</kbd> Close</span>
+              </div>
+            )}
+          </div>
+        </div>
         <aside className="panel">
           <span className="eyebrow">CURRENT LEAD</span>
           <h2>The quiet town</h2>
@@ -31,7 +42,7 @@ export default function App() {
           <div className="rule" />
           <span className="eyebrow">CONTROLS</span>
           <p><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd><br/>Move around town</p>
-          <p><kbd>E</kbd><br/>Talk / inspect / collect</p>
+          <p><kbd>E</kbd><br/>Face someone or something to interact</p>
           <p className="muted small">A small prototype. Placeholder art is intentional.</p>
         </aside>
       </section>

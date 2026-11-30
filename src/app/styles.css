@@ -75,6 +75,31 @@ h1 {
   width: 100%;
   height: auto;
 }
+.game-view {
+  position: relative;
+}
+.dialogue-box {
+  position: absolute;
+  inset: auto 3% 4%;
+  padding: 10px 14px;
+  border: 3px double #d0c49d;
+  background: #202a26;
+  color: #e8e5d9;
+  font: 14px/1.5 monospace;
+}
+.dialogue-box p {
+  margin: 0 0 4px;
+  color: inherit;
+  font-size: inherit;
+}
+.dialogue-box span {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+}
+.dialogue-box kbd {
+  margin-bottom: 0;
+}
 .panel {
   background: #202a26;
   border: 1px solid #46514a;

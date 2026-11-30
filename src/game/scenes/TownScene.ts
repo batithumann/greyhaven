@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { GameSnapshot } from "../../app/App";
+import { findFacingTarget, type Facing } from "../../domain/interaction";
 import {
   addItem,
   inventoryToList,
@@ -44,6 +45,9 @@ export class TownScene extends Phaser.Scene {
   private obstacles!: Phaser.Physics.Arcade.StaticGroup;
   private interactables: Interactable[] = [];
   private inventory: Inventory = {};
+  private facing: Facing = "down";
+  private dialogue: string | null = null;
+  private interactPressed = false;
   private message =
     "Welcome to Greyhaven. Find the noticeboard or speak with Mara.";
   private reporter: Reporter;
@@ -108,6 +112,9 @@ export class TownScene extends Phaser.Scene {
         string,
         Phaser.Input.Keyboard.Key
       >;
+      this.keys.E.on("down", () => {
+        this.interactPressed = true;
+      });
     }
 
     this.publish();
@@ -115,6 +122,16 @@ export class TownScene extends Phaser.Scene {
 
   update() {
     if (!this.player || !this.keys || !this.cursors) {
+      return;
+    }
+
+    const pressedInteract = this.interactPressed;
+    this.interactPressed = false;
+    if (this.dialogue !== null) {
+      if (pressedInteract) {
+        this.dialogue = null;
+        this.publish();
+      }
       return;
     }
 
@@ -126,14 +143,18 @@ export class TownScene extends Phaser.Scene {
     if (this.cursors.up.isDown || this.keys.W.isDown) y--;
     if (this.cursors.down.isDown || this.keys.S.isDown) y++;
 
+    // Diagonal steps use vertical facing. Standing still keeps the last facing.
+    if (y !== 0) this.facing = y < 0 ? "up" : "down";
+    else if (x !== 0) this.facing = x < 0 ? "left" : "right";
+
     const direction = new Phaser.Math.Vector2(x, y)
       .normalize()
       .scale(PLAYER_SPEED);
 
     this.player.setVelocity(direction.x, direction.y);
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.E)) {
-      this.interact(this.getNearbyInteractable());
+    if (pressedInteract && this.player.body) {
+      this.interact(findFacingTarget(this.player.body.center, this.facing, this.interactables));
     }
   }
 
@@ -232,9 +253,7 @@ export class TownScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(5);
 
-    const zone = this.add.zone(x, y, w, h);
-    this.physics.add.existing(zone, true);
-    this.obstacles.add(zone);
+    this.addObstacle(x, y, w, h);
   }
 
   private addTree(x: number, y: number) {
@@ -250,9 +269,11 @@ export class TownScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(4);
 
-    const zone = this.add.zone(x, y + 6, 12, 10);
-    this.physics.add.existing(zone, true);
-    this.obstacles.add(zone);
+    this.addObstacle(x, y + 6, 12, 10);
+  }
+
+  private addObstacle(x: number, y: number, width: number, height: number) {
+    this.obstacles.add(this.add.zone(x, y, width, height));
   }
 
   private addPerson(x: number, y: number, label: string) {
@@ -263,6 +284,7 @@ export class TownScene extends Phaser.Scene {
     this.add.rectangle(x - 2, y + 10, 3, 4, COLORS.outline).setDepth(6);
 
     this.add.rectangle(x + 2, y + 10, 3, 4, COLORS.outline).setDepth(6);
+    this.addObstacle(x, y + 2, 10, 21);
 
     this.interactables.push({
       x,
@@ -277,6 +299,7 @@ export class TownScene extends Phaser.Scene {
     this.add.rectangle(x, y, 18, 16, COLORS.wood).setDepth(5);
 
     this.add.rectangle(x, y - 2, 14, 10, COLORS.paper).setDepth(6);
+    this.addObstacle(x, y, 18, 16);
 
     this.interactables.push({
       x,
@@ -291,6 +314,7 @@ export class TownScene extends Phaser.Scene {
     this.add.rectangle(x, y, 18, 16, COLORS.wood).setDepth(5);
 
     this.add.rectangle(x, y - 2, 14, 10, COLORS.paper).setDepth(6);
+    this.addObstacle(x, y, 18, 16);
 
     this.add
       .text(x, y - 2, "T", {
@@ -315,6 +339,7 @@ export class TownScene extends Phaser.Scene {
       .rectangle(x, y, 7, 7, COLORS.gold)
       .setStrokeStyle(1, COLORS.wood)
       .setDepth(5);
+    this.obstacles.add(item);
 
     this.interactables.push({
       x,
@@ -329,24 +354,24 @@ export class TownScene extends Phaser.Scene {
 
   private interact(target?: Interactable) {
     if (!target) {
-      this.message = "Nothing nearby to interact with.";
+      this.message = "Nothing in reach ahead.";
       this.publish();
       return;
     }
 
     switch (target.kind) {
       case "npc":
-        this.message =
+        this.dialogue =
           "Mara: Trains still run, but fewer people are getting off than getting on.";
         break;
 
       case "board":
-        this.message =
+        this.dialogue =
           "NOTICE: The Northbridge service is delayed. Report unusual lights.";
         break;
 
       case "timetable":
-        this.message = "RAILWAY TIMETABLE — Northbridge, Eastwick, Greyhaven.";
+        this.dialogue = "RAILWAY TIMETABLE — Northbridge, Eastwick, Greyhaven.";
         break;
 
       case "item":
@@ -363,27 +388,17 @@ export class TownScene extends Phaser.Scene {
         break;
     }
 
+    if (this.dialogue !== null) {
+      this.message = this.dialogue;
+      this.player.setVelocity(0, 0);
+    }
     this.publish();
-  }
-
-  private getNearbyInteractable(): Interactable | undefined {
-    return this.interactables
-      .map((interactable) => ({
-        interactable,
-        distance: Phaser.Math.Distance.Between(
-          this.player.x,
-          this.player.y,
-          interactable.x,
-          interactable.y,
-        ),
-      }))
-      .filter(({ interactable, distance }) => distance < interactable.radius)
-      .sort((a, b) => a.distance - b.distance)[0]?.interactable;
   }
 
   private publish() {
     this.reporter({
       message: this.message,
+      dialogue: this.dialogue,
       inventory: inventoryToList(this.inventory, {
         notes: "Field notes",
         token: "Brass token",
