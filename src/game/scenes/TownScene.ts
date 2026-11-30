@@ -1,7 +1,14 @@
 import Phaser from "phaser";
 import type { Dialogue, TicketOfficeView, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
-import { greyhavenRoutes, issueTicket, ticketItemId } from "../../domain/railway";
+import {
+  boardingWindow,
+  checkBoarding,
+  greyhavenRoutes,
+  greyhavenToNorthbridge,
+  issueTicket,
+  ticketItemId,
+} from "../../domain/railway";
 import {
   addItem,
   inventoryToList,
@@ -14,7 +21,7 @@ type Interactable = {
   x: number;
   y: number;
   radius: number;
-  kind: "npc" | "board" | "item" | "timetable";
+  kind: "npc" | "board" | "item" | "timetable" | "platform";
   id?: string;
   label: string;
   gameObject?: Phaser.GameObjects.GameObject;
@@ -55,6 +62,7 @@ export class TownScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles!: Phaser.Physics.Arcade.StaticGroup;
+  private platformTrain!: Phaser.GameObjects.Container;
   private interactables: Interactable[] = [];
   private inventory: Inventory = {};
   private facing: Facing = "down";
@@ -67,9 +75,11 @@ export class TownScene extends Phaser.Scene {
   private message =
     "Welcome to Greyhaven. Find the noticeboard or speak with Mara.";
   private reporter: Reporter;
+  private readWorldMinute: () => number;
 
-  constructor(reporter: Reporter) {
+  constructor(readWorldMinute: () => number, reporter: Reporter) {
     super("TownScene");
+    this.readWorldMinute = readWorldMinute;
     this.reporter = reporter;
   }
 
@@ -118,6 +128,7 @@ export class TownScene extends Phaser.Scene {
     this.addPerson(210, 184, "Mara");
     this.addBoard(265, 185);
     this.addTimeTable(330, 185);
+    this.addPlatform(425, 164);
     this.addItem(115, 245, "Field notes", "notes");
     this.addItem(500, 245, "Brass token", "token");
 
@@ -153,6 +164,9 @@ export class TownScene extends Phaser.Scene {
     if (!this.player || !this.keys || !this.cursors) {
       return;
     }
+
+    const trainAtPlatform = boardingWindow(greyhavenToNorthbridge, this.readWorldMinute()).isOpen;
+    if (this.platformTrain.visible !== trainAtPlatform) this.platformTrain.setVisible(trainAtPlatform);
 
     const pressedInteract = this.interactPressed;
     const pressedCancel = this.cancelPressed;
@@ -399,6 +413,31 @@ export class TownScene extends Phaser.Scene {
     });
   }
 
+  private addPlatform(x: number, y: number) {
+    this.add.rectangle(x, y, 84, 34, COLORS.pathDetail).setDepth(0);
+    this.add.rectangle(x, y - 14, 96, 2, COLORS.wood).setDepth(1);
+    this.add.rectangle(x, y - 21, 96, 2, COLORS.wood).setDepth(1);
+    this.add.rectangle(x, y, 42, 12, COLORS.wood).setDepth(5);
+    this.add.text(x, y, "PLATFORM", {
+      fontFamily: "monospace",
+      fontSize: "7px",
+      color: "#e1d5ab",
+    }).setOrigin(0.5).setDepth(6);
+    this.addObstacle(x, y, 42, 12);
+    this.interactables.push({ x, y, radius: 27, kind: "platform", label: "platform" });
+
+    const train = this.add.graphics();
+    train.fillStyle(COLORS.outline).fillRect(-35, -7, 70, 14);
+    train.fillStyle(COLORS.roofDark).fillRect(-33, -5, 42, 10);
+    train.fillStyle(COLORS.wood).fillRect(12, -5, 21, 10);
+    train.fillStyle(COLORS.paper);
+    for (const windowX of [-29, -18, -7, 4, 17]) {
+      train.fillRect(windowX, -3, 5, 4);
+    }
+    train.fillStyle(COLORS.gold).fillRect(32, -3, 2, 5);
+    this.platformTrain = this.add.container(x, y - 18, [train]).setDepth(4).setVisible(false);
+  }
+
   private interact(target?: Interactable) {
     if (!target) {
       this.message = "Nothing in reach ahead.";
@@ -424,6 +463,15 @@ export class TownScene extends Phaser.Scene {
       case "timetable":
         this.dialogue = { kind: "timetable" };
         break;
+
+      case "platform": {
+        const result = checkBoarding(greyhavenToNorthbridge, this.readWorldMinute(), this.inventory);
+        this.dialogue = { kind: "platform", result };
+        this.message = result.kind === "confirmed"
+          ? `Boarding confirmed for ${greyhavenToNorthbridge.destination}.`
+          : "Checked boarding at the platform.";
+        break;
+      }
 
       case "item":
         if (target.id) {

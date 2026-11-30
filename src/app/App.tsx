@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
-import { greyhavenRoutes, greyhavenToNorthbridge, nextDepartureMinute } from '../domain/railway';
+import { greyhavenRoutes, greyhavenToNorthbridge, nextDepartureMinute, type BoardingResult } from '../domain/railway';
 import { worldTimeAt, type WorldTime } from '../domain/worldClock';
 
-export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' };
+export type Dialogue =
+  | { kind: 'text'; text: string }
+  | { kind: 'timetable' }
+  | { kind: 'platform'; result: BoardingResult };
 export type TicketOfficeView = { selectedIndex: number; receipt: string };
 export type TownSnapshot = {
   inventory: string[];
@@ -15,6 +18,18 @@ export type GameSnapshot = TownSnapshot & { worldMinute: number };
 
 function formatClock({ day, hour, minute }: WorldTime): string {
   return `Day ${day} · ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function boardingMessage(result: BoardingResult): string {
+  const { destination } = greyhavenToNorthbridge;
+  switch (result.kind) {
+    case 'waiting':
+      return `Next boarding for ${destination} opens at ${formatClock(worldTimeAt(result.opensAt))}.`;
+    case 'ticket-required':
+      return `A ticket to ${destination} is required. Get a free ticket at the TICKETS building.`;
+    case 'confirmed':
+      return `Boarding confirmed for ${destination}. Departure ${formatClock(worldTimeAt(result.departure))}.`;
+  }
 }
 
 export default function App() {
@@ -75,7 +90,10 @@ export default function App() {
                   </p>
                 )}
                 {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
-                <span><kbd>E</kbd> Close</span>
+                {snapshot.dialogue.kind === 'platform' && <p>{boardingMessage(snapshot.dialogue.result)}</p>}
+                <span><kbd>E</kbd> {snapshot.dialogue.kind === 'platform' && snapshot.dialogue.result.kind === 'confirmed'
+                  ? 'Return to platform'
+                  : 'Close'}</span>
               </div>
             )}
           </div>

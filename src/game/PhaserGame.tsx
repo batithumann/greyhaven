@@ -50,7 +50,7 @@ export default function PhaserGame({ onSnapshot }: Props) {
         arcade: { debug: false },
       },
 
-      scene: [new TownScene((snapshot) => {
+      scene: [new TownScene(() => clock.totalMinutes, (snapshot) => {
         townSnapshot = snapshot;
         publish();
       })],
