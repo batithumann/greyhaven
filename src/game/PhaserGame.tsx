@@ -21,7 +21,7 @@ export default function PhaserGame({ onSnapshot }: Props) {
     const publish = () => {
       if (!townSnapshot) return;
       publishedMinute = clock.totalMinutes;
-      callbackRef.current({ ...townSnapshot, worldTime: clock.read() });
+      callbackRef.current({ ...townSnapshot, worldMinute: publishedMinute });
     };
 
     const game = new Phaser.Game({

@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { TownSnapshot } from "../../app/App";
+import type { Dialogue, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
 import {
   addItem,
@@ -46,7 +46,7 @@ export class TownScene extends Phaser.Scene {
   private interactables: Interactable[] = [];
   private inventory: Inventory = {};
   private facing: Facing = "down";
-  private dialogue: string | null = null;
+  private dialogue: Dialogue | null = null;
   private interactPressed = false;
   private message =
     "Welcome to Greyhaven. Find the noticeboard or speak with Mara.";
@@ -361,17 +361,21 @@ export class TownScene extends Phaser.Scene {
 
     switch (target.kind) {
       case "npc":
-        this.dialogue =
-          "Mara: Trains still run, but fewer people are getting off than getting on.";
+        this.dialogue = {
+          kind: "text",
+          text: "Mara: Trains still run, but fewer people are getting off than getting on.",
+        };
         break;
 
       case "board":
-        this.dialogue =
-          "NOTICE: The Northbridge service is delayed. Report unusual lights.";
+        this.dialogue = {
+          kind: "text",
+          text: "NOTICE: Report unusual lights along the Northbridge line.",
+        };
         break;
 
       case "timetable":
-        this.dialogue = "RAILWAY TIMETABLE — Northbridge, Eastwick, Greyhaven.";
+        this.dialogue = { kind: "timetable" };
         break;
 
       case "item":
@@ -389,7 +393,9 @@ export class TownScene extends Phaser.Scene {
     }
 
     if (this.dialogue !== null) {
-      this.message = this.dialogue;
+      this.message = this.dialogue.kind === "text"
+        ? this.dialogue.text
+        : "Checked the railway timetable.";
       this.player.setVelocity(0, 0);
     }
     this.publish();

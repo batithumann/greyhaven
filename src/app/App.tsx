@@ -1,31 +1,36 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
-import type { WorldTime } from '../domain/worldClock';
+import { greyhavenToNorthbridge, nextDepartureMinute } from '../domain/railway';
+import { worldTimeAt, type WorldTime } from '../domain/worldClock';
 
-export type TownSnapshot = { inventory: string[]; message: string; dialogue: string | null };
-export type GameSnapshot = TownSnapshot & { worldTime: WorldTime };
+export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' };
+export type TownSnapshot = { inventory: string[]; message: string; dialogue: Dialogue | null };
+export type GameSnapshot = TownSnapshot & { worldMinute: number };
 
 function formatClock({ day, hour, minute }: WorldTime): string {
   return `Day ${day} · ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
 export default function App() {
-  const [snapshot, setSnapshot] = useState<TownSnapshot & { worldTime: WorldTime | null }>({
+  const [snapshot, setSnapshot] = useState<TownSnapshot & { worldMinute: number | null }>({
     inventory: [],
     message: 'Welcome to Greyhaven. Explore the town.',
     dialogue: null,
-    worldTime: null,
+    worldMinute: null,
   });
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
+  const nextDeparture = snapshot.dialogue?.kind === 'timetable' && snapshot.worldMinute !== null
+    ? nextDepartureMinute(greyhavenToNorthbridge, snapshot.worldMinute)
+    : null;
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <div><span className="eyebrow">FIELD OFFICE · NORTH DISTRICT</span><h1>GREYHAVEN</h1></div>
-        {snapshot.worldTime && (
+        {snapshot.worldMinute !== null && (
           <div className="world-clock" role="group" aria-label="World time">
-            {formatClock(snapshot.worldTime)}
+            {formatClock(worldTimeAt(snapshot.worldMinute))}
           </div>
         )}
       </header>
@@ -35,7 +40,14 @@ export default function App() {
             <PhaserGame onSnapshot={handleSnapshot} />
             {snapshot.dialogue !== null && (
               <div className="dialogue-box" role="status">
-                <p>{snapshot.dialogue}</p>
+                {nextDeparture !== null && (
+                  <p>
+                    Next train to {greyhavenToNorthbridge.destination}
+                    <br />
+                    {formatClock(worldTimeAt(nextDeparture))}
+                  </p>
+                )}
+                {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
                 <span><kbd>E</kbd> Close</span>
               </div>
             )}

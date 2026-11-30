@@ -1,14 +1,14 @@
-import { WorldClock } from './worldClock';
+import { WorldClock, worldTimeAt } from './worldClock';
 
 describe('WorldClock', () => {
   it('advances one game hour per 75 real seconds', () => {
     const clock = new WorldClock(8 * 60);
 
     clock.advanceRealTime(74_999);
-    expect(clock.read()).toEqual({ day: 1, hour: 8, minute: 59 });
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 1, hour: 8, minute: 59 });
 
     clock.advanceRealTime(1);
-    expect(clock.read()).toEqual({ day: 1, hour: 9, minute: 0 });
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 1, hour: 9, minute: 0 });
   });
 
   it('rolls over after 30 real minutes without losing the day count', () => {
@@ -16,7 +16,7 @@ describe('WorldClock', () => {
 
     clock.advanceRealTime(30 * 60_000);
 
-    expect(clock.read()).toEqual({ day: 2, hour: 0, minute: 0 });
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 2, hour: 0, minute: 0 });
     expect(clock.totalMinutes).toBe(24 * 60);
   });
 
@@ -25,9 +25,9 @@ describe('WorldClock', () => {
 
     clock.advanceRealTime(750);
     clock.advanceGameMinutes(60);
-    expect(clock.read()).toEqual({ day: 2, hour: 0, minute: 59 });
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 2, hour: 0, minute: 59 });
 
     clock.advanceRealTime(500);
-    expect(clock.read()).toEqual({ day: 2, hour: 1, minute: 0 });
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 2, hour: 1, minute: 0 });
   });
 });

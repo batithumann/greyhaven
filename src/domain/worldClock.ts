@@ -5,6 +5,15 @@ const CLOCK_RATE = MINUTES_PER_DAY * GAME_MS_PER_MINUTE / REAL_MS_PER_DAY;
 
 export type WorldTime = { day: number; hour: number; minute: number };
 
+export function worldTimeAt(totalMinutes: number): WorldTime {
+  const minuteOfDay = totalMinutes % MINUTES_PER_DAY;
+  return {
+    day: Math.floor(totalMinutes / MINUTES_PER_DAY) + 1,
+    hour: Math.floor(minuteOfDay / 60),
+    minute: minuteOfDay % 60,
+  };
+}
+
 export class WorldClock {
   private elapsedGameMs: number;
 
@@ -14,16 +23,6 @@ export class WorldClock {
 
   get totalMinutes(): number {
     return Math.floor(this.elapsedGameMs / GAME_MS_PER_MINUTE);
-  }
-
-  read(): WorldTime {
-    const minutes = this.totalMinutes;
-    const minuteOfDay = minutes % MINUTES_PER_DAY;
-    return {
-      day: Math.floor(minutes / MINUTES_PER_DAY) + 1,
-      hour: Math.floor(minuteOfDay / 60),
-      minute: minuteOfDay % 60,
-    };
   }
 
   advanceRealTime(elapsedMs: number): void {
