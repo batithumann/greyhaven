@@ -70,6 +70,67 @@ h1 {
 }
 .game-view {
   position: relative;
+  aspect-ratio: 8 / 5;
+}
+.phaser-host {
+  position: absolute;
+  inset: 0;
+}
+.ticket-office {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(10px, 4%, 40px);
+  overflow: auto;
+  border: 4px double #d0c49d;
+  background: #293b35;
+  color: #e8e5d9;
+  font: 13px/1.4 monospace;
+}
+.ticket-office h2 {
+  margin: 0 0 8px;
+  color: #e6c982;
+  font-size: clamp(16px, 2.6vw, 26px);
+}
+.ticket-destinations {
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid #59645a;
+  background: #202a26;
+  list-style: none;
+}
+.ticket-destinations li {
+  display: grid;
+  grid-template-columns: 1ch 1fr auto;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px;
+}
+.ticket-destinations li::before {
+  content: "";
+}
+.ticket-destinations li[aria-current="true"] {
+  background: #465b50;
+  color: #f0d99c;
+}
+.ticket-destinations li[aria-current="true"]::before {
+  content: "▸";
+}
+.ticket-receipt {
+  min-height: 1.6em;
+  margin: 4px 0 6px;
+}
+.ticket-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11px;
+}
+.ticket-controls kbd {
+  margin-bottom: 0;
 }
 .dialogue-box {
   position: absolute;

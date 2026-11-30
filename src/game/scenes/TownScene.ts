@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import type { Dialogue, TownSnapshot } from "../../app/App";
+import type { Dialogue, TicketOfficeView, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
-import { greyhavenToNorthbridge, issueTicket, ticketItemId } from "../../domain/railway";
+import { greyhavenRoutes, issueTicket, ticketItemId } from "../../domain/railway";
 import {
   addItem,
   inventoryToList,
@@ -14,7 +14,7 @@ type Interactable = {
   x: number;
   y: number;
   radius: number;
-  kind: "npc" | "board" | "item" | "timetable" | "ticket-office";
+  kind: "npc" | "board" | "item" | "timetable";
   id?: string;
   label: string;
   gameObject?: Phaser.GameObjects.GameObject;
@@ -23,6 +23,17 @@ type Interactable = {
 const WORLD_WIDTH = 640;
 const WORLD_HEIGHT = 416;
 const PLAYER_SPEED = 65;
+const DOOR_WIDTH = 12;
+const TICKET_OFFICE = { x: 260, y: 105, width: 48, height: 40 };
+const TICKET_DOOR_FRONT = TICKET_OFFICE.y + TICKET_OFFICE.height / 2;
+const ITEM_LABELS = {
+  notes: "Field notes",
+  token: "Brass token",
+  ...Object.fromEntries(greyhavenRoutes.map((route) => [
+    ticketItemId(route),
+    `Ticket to ${route.destination}`,
+  ])),
+};
 
 const COLORS = {
   grass: 0x849676,
@@ -48,6 +59,9 @@ export class TownScene extends Phaser.Scene {
   private inventory: Inventory = {};
   private facing: Facing = "down";
   private dialogue: Dialogue | null = null;
+  private ticketOffice: TicketOfficeView | null = null;
+  private ticketDirection = 0;
+  private ticketDoorLocked = false;
   private interactPressed = false;
   private cancelPressed = false;
   private message =
@@ -69,7 +83,7 @@ export class TownScene extends Phaser.Scene {
 
     // A compact town with a few recognizable locations.
     this.addBuilding(115, 105, 48, 40, "STORE");
-    this.addBuilding(260, 105, 48, 40, "POST");
+    this.addBuilding(TICKET_OFFICE.x, TICKET_OFFICE.y, TICKET_OFFICE.width, TICKET_OFFICE.height, "TICKETS");
     this.addBuilding(425, 105, 64, 44, "STATION");
     this.addBuilding(110, 325, 48, 40, "INN");
     this.addBuilding(455, 325, 64, 40, "DEPOT");
@@ -104,7 +118,6 @@ export class TownScene extends Phaser.Scene {
     this.addPerson(210, 184, "Mara");
     this.addBoard(265, 185);
     this.addTimeTable(330, 185);
-    this.addTicketCounter(425, 145);
     this.addItem(115, 245, "Field notes", "notes");
     this.addItem(500, 245, "Brass token", "token");
 
@@ -121,6 +134,16 @@ export class TownScene extends Phaser.Scene {
       this.keys.ESC.on("down", () => {
         this.cancelPressed = true;
       });
+      for (const key of [this.cursors.up, this.keys.W]) {
+        key.on("down", () => {
+          if (this.ticketOffice) this.ticketDirection = -1;
+        });
+      }
+      for (const key of [this.cursors.down, this.keys.S]) {
+        key.on("down", () => {
+          if (this.ticketOffice) this.ticketDirection = 1;
+        });
+      }
     }
 
     this.publish();
@@ -135,10 +158,12 @@ export class TownScene extends Phaser.Scene {
     const pressedCancel = this.cancelPressed;
     this.interactPressed = false;
     this.cancelPressed = false;
+    if (this.ticketOffice) {
+      this.updateTicketOffice(this.ticketOffice, pressedInteract, pressedCancel);
+      return;
+    }
     if (this.dialogue !== null) {
-      const atTicketOffice = this.dialogue.kind === "ticket-office";
-      if (pressedInteract || (atTicketOffice && pressedCancel)) {
-        if (atTicketOffice && !pressedCancel) this.collectTicket();
+      if (pressedInteract) {
         this.dialogue = null;
         this.publish();
       }
@@ -147,15 +172,27 @@ export class TownScene extends Phaser.Scene {
 
     let x = 0;
     let y = 0;
+    const movingNorth = this.cursors.up.isDown || this.keys.W.isDown;
+    if (!movingNorth) this.ticketDoorLocked = false;
 
     if (this.cursors.left.isDown || this.keys.A.isDown) x--;
     if (this.cursors.right.isDown || this.keys.D.isDown) x++;
-    if (this.cursors.up.isDown || this.keys.W.isDown) y--;
+    if (movingNorth) y--;
     if (this.cursors.down.isDown || this.keys.S.isDown) y++;
 
     // Diagonal steps use vertical facing. Standing still keeps the last facing.
     if (y !== 0) this.facing = y < 0 ? "up" : "down";
     else if (x !== 0) this.facing = x < 0 ? "left" : "right";
+
+    const body = this.player.body;
+    if (y < 0 && !this.ticketDoorLocked && body &&
+        Math.abs(body.center.x - TICKET_OFFICE.x) <= DOOR_WIDTH / 2 &&
+        Math.abs(body.top - TICKET_DOOR_FRONT) <= 1) {
+      this.player.setVelocity(0, 0);
+      this.ticketOffice = { selectedIndex: 0, receipt: "" };
+      this.publish();
+      return;
+    }
 
     const direction = new Phaser.Math.Vector2(x, y)
       .normalize()
@@ -252,7 +289,7 @@ export class TownScene extends Phaser.Scene {
     this.add.rectangle(x, y - h / 2 + 1, w, 3, COLORS.roofDark).setDepth(4);
 
     // Door
-    this.add.rectangle(x, y + h / 2 - 8, 12, 16, COLORS.wood).setDepth(4);
+    this.add.rectangle(x, y + h / 2 - 8, DOOR_WIDTH, 16, COLORS.wood).setDepth(4);
 
     this.add
       .text(x, y - 2, label, {
@@ -362,18 +399,6 @@ export class TownScene extends Phaser.Scene {
     });
   }
 
-  private addTicketCounter(x: number, y: number) {
-    this.add.rectangle(x, y, 38, 14, COLORS.wood).setStrokeStyle(1, COLORS.outline).setDepth(5);
-    this.add.rectangle(x, y - 1, 34, 10, COLORS.paper).setDepth(6);
-    this.add.text(x, y - 1, "TICKETS", {
-      fontFamily: "monospace",
-      fontSize: "7px",
-      color: "#344b42",
-    }).setOrigin(0.5).setDepth(7);
-    this.addObstacle(x, y, 38, 14);
-    this.interactables.push({ x, y, radius: 27, kind: "ticket-office", label: "ticket counter" });
-  }
-
   private interact(target?: Interactable) {
     if (!target) {
       this.message = "Nothing in reach ahead.";
@@ -400,10 +425,6 @@ export class TownScene extends Phaser.Scene {
         this.dialogue = { kind: "timetable" };
         break;
 
-      case "ticket-office":
-        this.dialogue = { kind: "ticket-office" };
-        break;
-
       case "item":
         if (target.id) {
           this.inventory = addItem(this.inventory, target.id);
@@ -426,24 +447,41 @@ export class TownScene extends Phaser.Scene {
     this.publish();
   }
 
-  private collectTicket() {
-    const route = greyhavenToNorthbridge;
-    const updatedInventory = issueTicket(this.inventory, route);
-    this.message = updatedInventory === this.inventory
-      ? `You already have a ticket to ${route.destination}.`
-      : `Collected a free ticket to ${route.destination}.`;
-    this.inventory = updatedInventory;
+  private updateTicketOffice(office: TicketOfficeView, confirm: boolean, leave: boolean) {
+    const direction = this.ticketDirection;
+    this.ticketDirection = 0;
+    if (leave) {
+      this.ticketOffice = null;
+      // Require a fresh northward step before entering through the same door again.
+      this.ticketDoorLocked = this.cursors.up.isDown || this.keys.W.isDown;
+      this.facing = "down";
+      this.player.body?.reset(TICKET_OFFICE.x, TICKET_DOOR_FRONT + 14);
+      this.publish();
+      return;
+    }
+
+    const selectedIndex = Phaser.Math.Clamp(office.selectedIndex + direction, 0, greyhavenRoutes.length - 1);
+    const route = greyhavenRoutes[selectedIndex];
+    if (confirm && route) {
+      const updatedInventory = issueTicket(this.inventory, route);
+      this.message = updatedInventory === this.inventory
+        ? `You already have a ticket to ${route.destination}.`
+        : `Collected a free ticket to ${route.destination}.`;
+      this.inventory = updatedInventory;
+      this.ticketOffice = { selectedIndex, receipt: this.message };
+      this.publish();
+    } else if (selectedIndex !== office.selectedIndex) {
+      this.ticketOffice = { selectedIndex, receipt: "" };
+      this.publish();
+    }
   }
 
   private publish() {
     this.reporter({
       message: this.message,
       dialogue: this.dialogue,
-      inventory: inventoryToList(this.inventory, {
-        notes: "Field notes",
-        token: "Brass token",
-        [ticketItemId(greyhavenToNorthbridge)]: `Ticket to ${greyhavenToNorthbridge.destination}`,
-      }),
+      ticketOffice: this.ticketOffice,
+      inventory: inventoryToList(this.inventory, ITEM_LABELS),
     });
   }
 }

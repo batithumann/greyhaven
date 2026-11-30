@@ -69,5 +69,5 @@ export default function PhaserGame({ onSnapshot }: Props) {
     };
   }, []);
 
-  return <div ref={hostRef} />;
+  return <div className="phaser-host" ref={hostRef} />;
 }

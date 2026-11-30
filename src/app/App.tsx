@@ -1,10 +1,16 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
-import { greyhavenToNorthbridge, nextDepartureMinute } from '../domain/railway';
+import { greyhavenRoutes, greyhavenToNorthbridge, nextDepartureMinute } from '../domain/railway';
 import { worldTimeAt, type WorldTime } from '../domain/worldClock';
 
-export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' } | { kind: 'ticket-office' };
-export type TownSnapshot = { inventory: string[]; message: string; dialogue: Dialogue | null };
+export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' };
+export type TicketOfficeView = { selectedIndex: number; receipt: string };
+export type TownSnapshot = {
+  inventory: string[];
+  message: string;
+  dialogue: Dialogue | null;
+  ticketOffice: TicketOfficeView | null;
+};
 export type GameSnapshot = TownSnapshot & { worldMinute: number };
 
 function formatClock({ day, hour, minute }: WorldTime): string {
@@ -16,10 +22,12 @@ export default function App() {
     inventory: [],
     message: 'Welcome to Greyhaven. Explore the town.',
     dialogue: null,
+    ticketOffice: null,
     worldMinute: null,
   });
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
+  const { ticketOffice } = snapshot;
   const nextDeparture = snapshot.dialogue?.kind === 'timetable' && snapshot.worldMinute !== null
     ? nextDepartureMinute(greyhavenToNorthbridge, snapshot.worldMinute)
     : null;
@@ -38,6 +46,25 @@ export default function App() {
         <div className="game-frame">
           <div className="game-view">
             <PhaserGame onSnapshot={handleSnapshot} />
+            {ticketOffice && (
+              <section className="ticket-office" aria-labelledby="ticket-office-title">
+                <h2 id="ticket-office-title">Ticket counter</h2>
+                <ul className="ticket-destinations" aria-label="Destinations">
+                  {greyhavenRoutes.map((route, index) => (
+                    <li key={route.id} aria-current={index === ticketOffice.selectedIndex ? 'true' : undefined}>
+                      <span>{route.destination}</span>
+                      <span>Free</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="ticket-receipt" role="status">{ticketOffice.receipt}</p>
+                <div className="ticket-controls">
+                  <span><kbd>↑ ↓</kbd> <kbd>W S</kbd> Select</span>
+                  <span><kbd>E</kbd> Confirm</span>
+                  <span><kbd>Esc</kbd> Leave</span>
+                </div>
+              </section>
+            )}
             {snapshot.dialogue !== null && (
               <div className="dialogue-box" role="status">
                 {nextDeparture !== null && (
@@ -48,12 +75,7 @@ export default function App() {
                   </p>
                 )}
                 {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
-                {snapshot.dialogue.kind === 'ticket-office' ? (
-                  <>
-                    <p>Ticket to {greyhavenToNorthbridge.destination} · Free</p>
-                    <span><kbd>E</kbd> Confirm <kbd>Esc</kbd> Cancel</span>
-                  </>
-                ) : <span><kbd>E</kbd> Close</span>}
+                <span><kbd>E</kbd> Close</span>
               </div>
             )}
           </div>

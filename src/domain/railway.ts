@@ -14,6 +14,8 @@ export const greyhavenToNorthbridge: Readonly<RailwayRoute> = {
   intervalMinutes: 60,
 };
 
+export const greyhavenRoutes: readonly Readonly<RailwayRoute>[] = [greyhavenToNorthbridge];
+
 export function nextDepartureMinute(route: RailwayRoute, currentMinute: number): number {
   return (Math.floor(currentMinute / route.intervalMinutes) + 1) * route.intervalMinutes;
 }
