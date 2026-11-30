@@ -41,21 +41,14 @@ h1 {
   letter-spacing: 0.16em;
   color: #a7b19d;
 }
-.status {
+.world-clock {
   font:
-    11px "DM Mono",
+    13px "DM Mono",
     monospace;
   color: #c4c9b8;
   letter-spacing: 0.08em;
-}
-.status-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #a9c27c;
-  margin-right: 9px;
-  box-shadow: 0 0 10px #a9c27c;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .game-layout {
   display: grid;

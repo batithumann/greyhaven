@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { GameSnapshot } from "../../app/App";
+import type { TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
 import {
   addItem,
@@ -7,7 +7,7 @@ import {
   type Inventory,
 } from "../../domain/inventory";
 
-type Reporter = (snapshot: GameSnapshot) => void;
+type Reporter = (snapshot: TownSnapshot) => void;
 
 type Interactable = {
   x: number;

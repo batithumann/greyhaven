@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { useEffect, useRef } from "react";
-import type { GameSnapshot } from "../app/App";
+import type { GameSnapshot, TownSnapshot } from "../app/App";
+import { WorldClock } from "../domain/worldClock";
 import { TownScene } from "./scenes/TownScene";
 
 type Props = { onSnapshot: (snapshot: GameSnapshot) => void };
@@ -12,6 +13,16 @@ export default function PhaserGame({ onSnapshot }: Props) {
 
   useEffect(() => {
     if (!hostRef.current) return;
+
+    const clock = new WorldClock(8 * 60);
+    let townSnapshot: TownSnapshot | undefined;
+    let publishedMinute = clock.totalMinutes;
+
+    const publish = () => {
+      if (!townSnapshot) return;
+      publishedMinute = clock.totalMinutes;
+      callbackRef.current({ ...townSnapshot, worldTime: clock.read() });
+    };
 
     const game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -39,10 +50,23 @@ export default function PhaserGame({ onSnapshot }: Props) {
         arcade: { debug: false },
       },
 
-      scene: [new TownScene((snapshot) => callbackRef.current(snapshot))],
+      scene: [new TownScene((snapshot) => {
+        townSnapshot = snapshot;
+        publish();
+      })],
     });
 
-    return () => game.destroy(true);
+    const advanceClock = () => {
+      // Use the frame's elapsed time before Phaser smooths it for simulation.
+      clock.advanceRealTime(game.loop.rawDelta);
+      if (clock.totalMinutes !== publishedMinute) publish();
+    };
+    game.events.on(Phaser.Core.Events.PRE_STEP, advanceClock);
+
+    return () => {
+      game.events.off(Phaser.Core.Events.PRE_STEP, advanceClock);
+      game.destroy(true);
+    };
   }, []);
 
   return <div ref={hostRef} />;

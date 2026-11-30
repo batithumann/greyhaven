@@ -1,13 +1,20 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
+import type { WorldTime } from '../domain/worldClock';
 
-export type GameSnapshot = { inventory: string[]; message: string; dialogue: string | null };
+export type TownSnapshot = { inventory: string[]; message: string; dialogue: string | null };
+export type GameSnapshot = TownSnapshot & { worldTime: WorldTime };
+
+function formatClock({ day, hour, minute }: WorldTime): string {
+  return `Day ${day} · ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
 
 export default function App() {
-  const [snapshot, setSnapshot] = useState<GameSnapshot>({
+  const [snapshot, setSnapshot] = useState<TownSnapshot & { worldTime: WorldTime | null }>({
     inventory: [],
     message: 'Welcome to Greyhaven. Explore the town.',
     dialogue: null,
+    worldTime: null,
   });
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
@@ -16,7 +23,11 @@ export default function App() {
     <main className="app-shell">
       <header className="topbar">
         <div><span className="eyebrow">FIELD OFFICE · NORTH DISTRICT</span><h1>GREYHAVEN</h1></div>
-        <div className="status"><span className="status-dot" /> FIELD REPORT ACTIVE</div>
+        {snapshot.worldTime && (
+          <div className="world-clock" role="group" aria-label="World time">
+            {formatClock(snapshot.worldTime)}
+          </div>
+        )}
       </header>
       <section className="game-layout">
         <div className="game-frame">
