@@ -1,4 +1,4 @@
-import { greyhavenToNorthbridge, nextDepartureMinute } from './railway';
+import { greyhavenToNorthbridge, issueTicket, nextDepartureMinute, ticketItemId } from './railway';
 import { worldTimeAt } from './worldClock';
 
 describe('the Greyhaven–Northbridge timetable', () => {
@@ -14,5 +14,20 @@ describe('the Greyhaven–Northbridge timetable', () => {
   it('shows the next day for a midnight departure', () => {
     const departure = nextDepartureMinute(greyhavenToNorthbridge, 23 * 60 + 59);
     expect(worldTimeAt(departure)).toEqual({ day: 2, hour: 0, minute: 0 });
+  });
+});
+
+describe('ticket issuance', () => {
+  it('adds a route ticket without charging or changing existing items', () => {
+    const inventory = { token: 1 };
+    const ticketId = ticketItemId(greyhavenToNorthbridge);
+
+    expect(issueTicket(inventory, greyhavenToNorthbridge)).toEqual({ token: 1, [ticketId]: 1 });
+    expect(inventory).toEqual({ token: 1 });
+  });
+
+  it('keeps one ticket per route when the same ticket is requested again', () => {
+    const issued = issueTicket({}, greyhavenToNorthbridge);
+    expect(issueTicket(issued, greyhavenToNorthbridge)).toBe(issued);
   });
 });

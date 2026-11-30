@@ -3,7 +3,7 @@ import PhaserGame from '../game/PhaserGame';
 import { greyhavenToNorthbridge, nextDepartureMinute } from '../domain/railway';
 import { worldTimeAt, type WorldTime } from '../domain/worldClock';
 
-export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' };
+export type Dialogue = { kind: 'text'; text: string } | { kind: 'timetable' } | { kind: 'ticket-office' };
 export type TownSnapshot = { inventory: string[]; message: string; dialogue: Dialogue | null };
 export type GameSnapshot = TownSnapshot & { worldMinute: number };
 
@@ -48,7 +48,12 @@ export default function App() {
                   </p>
                 )}
                 {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
-                <span><kbd>E</kbd> Close</span>
+                {snapshot.dialogue.kind === 'ticket-office' ? (
+                  <>
+                    <p>Ticket to {greyhavenToNorthbridge.destination} · Free</p>
+                    <span><kbd>E</kbd> Confirm <kbd>Esc</kbd> Cancel</span>
+                  </>
+                ) : <span><kbd>E</kbd> Close</span>}
               </div>
             )}
           </div>
