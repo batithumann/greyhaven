@@ -1,10 +1,7 @@
 import Phaser from "phaser";
 import type { Dialogue, TicketOfficeView, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
-import {
-  addItem,
-  inventoryToList,
-} from "../../domain/inventory";
+import { inventoryToList } from "../../domain/inventory";
 import {
   boardingWindow,
   issueTicket,
@@ -81,7 +78,7 @@ export class TownScene extends Phaser.Scene {
     return this.registry.get("report");
   }
 
-  create() {
+  create(data?: { arrivingByTrain?: boolean }) {
     this.town = getTown(this.session.townId);
     this.ticketBuilding = this.town.buildings.find((building) => building.ticketOffice);
     this.interactables = [];
@@ -114,7 +111,8 @@ export class TownScene extends Phaser.Scene {
       this.addTree(tree.x, tree.y);
     }
 
-    this.player = this.physics.add.sprite(this.town.spawn.x, this.town.spawn.y, "greyhaven-player");
+    const spawn = data?.arrivingByTrain ? this.town.arrivalSpawn : this.town.spawn;
+    this.player = this.physics.add.sprite(spawn.x, spawn.y, "greyhaven-player");
 
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
@@ -141,7 +139,7 @@ export class TownScene extends Phaser.Scene {
       this.addPlatform(platform.x, platform.y, platform.routeId);
     }
     for (const item of this.town.items) {
-      this.addItem(item.x, item.y, item.label, item.id);
+      if (!this.session.hasCollectedItem(item.id)) this.addItem(item.x, item.y, item.label, item.id);
     }
 
     this.input.keyboard?.removeAllKeys(true);
@@ -455,13 +453,14 @@ export class TownScene extends Phaser.Scene {
     this.add.rectangle(x + 16, y, 116, 34, COLORS.pathDetail).setDepth(0);
     this.add.rectangle(x, y - 14, 96, 2, COLORS.wood).setDepth(1);
     this.add.rectangle(x, y - 21, 96, 2, COLORS.wood).setDepth(1);
-    this.add.rectangle(signX, y, 42, 12, COLORS.wood).setDepth(5);
-    this.add.text(signX, y, "PLATFORM", {
+    const signWidth = Math.max(42, route.destination.length * 5 + 4);
+    this.add.rectangle(signX, y, signWidth, 12, COLORS.wood).setDepth(5);
+    this.add.text(signX, y, route.destination.toUpperCase(), {
       fontFamily: "monospace",
       fontSize: "7px",
       color: "#e1d5ab",
     }).setOrigin(0.5).setDepth(6);
-    this.addObstacle(signX, y, 42, 12);
+    this.addObstacle(signX, y, signWidth, 12);
 
     // Keep the track clear when empty so the train cannot arrive on top of the player.
     const track = this.add.zone(x, trainY, 70, 14);
@@ -523,9 +522,7 @@ export class TownScene extends Phaser.Scene {
         break;
 
       case "item":
-        if (target.id) {
-          this.session.inventory = addItem(this.session.inventory, target.id);
-
+        if (target.id && this.session.collectItem(target.id)) {
           this.message = `Collected ${target.label}.`;
           target.gameObject?.destroy();
 

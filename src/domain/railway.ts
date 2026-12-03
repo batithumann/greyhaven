@@ -22,14 +22,52 @@ export const greyhavenToNorthbridge: Readonly<RailwayRoute> = {
   travelMinutes: 60,
 };
 
-export const greyhavenRoutes: readonly Readonly<RailwayRoute>[] = [greyhavenToNorthbridge];
+export const northbridgeToGreyhaven: Readonly<RailwayRoute> = {
+  id: 'northbridge-greyhaven',
+  origin: 'Northbridge',
+  destination: 'Greyhaven',
+  originTownId: 'northbridge',
+  destinationTownId: 'greyhaven',
+  intervalMinutes: 60,
+  boardingMinutes: 10,
+  travelMinutes: 60,
+};
+
+export const northbridgeToEastwick: Readonly<RailwayRoute> = {
+  id: 'northbridge-eastwick',
+  origin: 'Northbridge',
+  destination: 'Eastwick',
+  originTownId: 'northbridge',
+  destinationTownId: 'eastwick',
+  intervalMinutes: 60,
+  boardingMinutes: 10,
+  travelMinutes: 60,
+};
+
+export const eastwickToNorthbridge: Readonly<RailwayRoute> = {
+  id: 'eastwick-northbridge',
+  origin: 'Eastwick',
+  destination: 'Northbridge',
+  originTownId: 'eastwick',
+  destinationTownId: 'northbridge',
+  intervalMinutes: 60,
+  boardingMinutes: 10,
+  travelMinutes: 60,
+};
+
+export const railwayRoutes: readonly Readonly<RailwayRoute>[] = [
+  greyhavenToNorthbridge,
+  northbridgeToGreyhaven,
+  northbridgeToEastwick,
+  eastwickToNorthbridge,
+];
 
 export function routesFrom(originTownId: string): readonly Readonly<RailwayRoute>[] {
-  return greyhavenRoutes.filter((route) => route.originTownId === originTownId);
+  return railwayRoutes.filter((route) => route.originTownId === originTownId);
 }
 
 export function routeById(id: string): Readonly<RailwayRoute> | undefined {
-  return greyhavenRoutes.find((route) => route.id === id);
+  return railwayRoutes.find((route) => route.id === id);
 }
 
 export function nextDepartureMinute(route: RailwayRoute, currentMinute: number): number {

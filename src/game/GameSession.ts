@@ -1,4 +1,4 @@
-import { type Inventory } from "../domain/inventory";
+import { addItem, type Inventory } from "../domain/inventory";
 import {
   arrivalMinute,
   checkBoarding,
@@ -19,9 +19,24 @@ export class GameSession {
   inventory: Inventory = {};
   townId = "greyhaven";
   private currentTrip: Trip | null = null;
+  private collectedItems = new Map<string, Set<string>>();
 
   get trip(): Readonly<Trip> | null {
     return this.currentTrip;
+  }
+
+  hasCollectedItem(itemId: string): boolean {
+    return this.collectedItems.get(this.townId)?.has(itemId) ?? false;
+  }
+
+  collectItem(itemId: string): boolean {
+    if (this.hasCollectedItem(itemId)) return false;
+
+    const collectedHere = this.collectedItems.get(this.townId) ?? new Set<string>();
+    collectedHere.add(itemId);
+    this.collectedItems.set(this.townId, collectedHere);
+    this.inventory = addItem(this.inventory, itemId);
+    return true;
   }
 
   board(route: Readonly<RailwayRoute>): BoardingResult | undefined {

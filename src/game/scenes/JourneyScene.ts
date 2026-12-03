@@ -47,7 +47,7 @@ export class JourneyScene extends Phaser.Scene {
       x: 364,
       duration: JOURNEY_MS,
       onComplete: () => {
-        if (this.session.arrive()) this.scene.start("TownScene");
+        if (this.session.arrive()) this.scene.start("TownScene", { arrivingByTrain: true });
       },
     });
   }

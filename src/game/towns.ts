@@ -1,3 +1,5 @@
+import { eastwickToNorthbridge, greyhavenToNorthbridge, northbridgeToEastwick, northbridgeToGreyhaven } from "../domain/railway";
+
 export type TownBuilding = {
   x: number;
   y: number;
@@ -16,6 +18,7 @@ export type TownLayout = {
   width: number;
   height: number;
   spawn: { x: number; y: number };
+  arrivalSpawn: { x: number; y: number };
   roads: {
     horizontal: { y: number; height: number };
     vertical: { x: number; width: number };
@@ -39,6 +42,7 @@ const greyhaven: TownLayout = {
   width: 640,
   height: 416,
   spawn: { x: 160, y: 205 },
+  arrivalSpawn: { x: 425, y: 184 },
   roads: {
     horizontal: { y: 190, height: 42 },
     vertical: { x: 292, width: 40 },
@@ -74,8 +78,8 @@ const greyhaven: TownLayout = {
       text: "NOTICE: Report unusual lights along the Northbridge line.",
     },
   ],
-  timetables: [{ x: 330, y: 185, routeId: "greyhaven-northbridge" }],
-  platforms: [{ x: 425, y: 164, routeId: "greyhaven-northbridge" }],
+  timetables: [{ x: 330, y: 185, routeId: greyhavenToNorthbridge.id }],
+  platforms: [{ x: 425, y: 164, routeId: greyhavenToNorthbridge.id }],
   items: [
     { x: 115, y: 245, id: "notes", label: "Field notes" },
     { x: 500, y: 245, id: "token", label: "Brass token" },
@@ -91,12 +95,14 @@ const northbridge: TownLayout = {
   width: 480,
   height: 320,
   spawn: { x: 240, y: 168 },
+  arrivalSpawn: { x: 240, y: 168 },
   roads: {
     horizontal: { y: 148, height: 42 },
     vertical: { x: 220, width: 40 },
   },
   buildings: [
     { x: 80, y: 88, width: 48, height: 40, label: "MILL" },
+    { x: 159, y: 88, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
     { x: 240, y: 84, width: 64, height: 44, label: "STATION" },
     { x: 390, y: 88, width: 48, height: 40, label: "HALL" },
     { x: 90, y: 230, width: 48, height: 40, label: "HOUSE" },
@@ -114,16 +120,70 @@ const northbridge: TownLayout = {
     {
       x: 310,
       y: 168,
-      text: "STATION LOG: 02:10 — pale lights over the east river. Today's southbound carriages were empty.",
+      text: "STATION LOG: 02:10 — pale lights over the east river. The signal came from Eastwick after its line closed. Ask the signal keeper.",
     },
   ],
-  timetables: [],
-  platforms: [],
+  timetables: [
+    { x: 175, y: 143, routeId: northbridgeToGreyhaven.id },
+    { x: 402, y: 175, routeId: northbridgeToEastwick.id },
+  ],
+  platforms: [
+    { x: 240, y: 142, routeId: northbridgeToGreyhaven.id },
+    { x: 376, y: 142, routeId: northbridgeToEastwick.id },
+  ],
   items: [],
   river: { y: 292, height: 28 },
 };
 
-const towns: Record<string, TownLayout> = { greyhaven, northbridge };
+const eastwick: TownLayout = {
+  id: "eastwick",
+  name: "Eastwick",
+  eyebrow: "FIELD OFFICE · SIGNAL LINE",
+  leadTitle: "The signal after dark",
+  welcome: "Eastwick's signal box is east of the station. The keeper is still outside.",
+  width: 416,
+  height: 288,
+  spawn: { x: 187, y: 161 },
+  arrivalSpawn: { x: 187, y: 161 },
+  roads: {
+    horizontal: { y: 148, height: 36 },
+    vertical: { x: 300, width: 32 },
+  },
+  buildings: [
+    { x: 91, y: 84, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
+    { x: 187, y: 81, width: 64, height: 44, label: "STATION" },
+    { x: 316, y: 78, width: 56, height: 48, label: "SIGNAL" },
+    { x: 106, y: 226, width: 48, height: 36, label: "WORKSHOP" },
+  ],
+  trees: [
+    { x: 39, y: 60 },
+    { x: 247, y: 57 },
+    { x: 383, y: 56 },
+    { x: 43, y: 212 },
+    { x: 231, y: 233 },
+    { x: 371, y: 224 },
+  ],
+  people: [
+    {
+      x: 307,
+      y: 130,
+      name: "Iona",
+      text: "Iona: Three flashes means a train wants the line cleared. I saw them at 02:10. Our signal lamp had already been taken off its post.",
+    },
+  ],
+  boards: [
+    {
+      x: 345,
+      y: 159,
+      text: "MAINTENANCE LOG: Eastwick signal lamp removed at 23:40. No overnight services authorized.",
+    },
+  ],
+  timetables: [{ x: 141, y: 150, routeId: eastwickToNorthbridge.id }],
+  platforms: [{ x: 187, y: 137, routeId: eastwickToNorthbridge.id }],
+  items: [],
+};
+
+const towns: Record<string, TownLayout> = { greyhaven, northbridge, eastwick };
 
 export function getTown(id: string): TownLayout {
   const town = towns[id];
