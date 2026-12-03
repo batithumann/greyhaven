@@ -32,4 +32,13 @@ export class WorldClock {
   advanceGameMinutes(minutes: number): void {
     this.elapsedGameMs += minutes * GAME_MS_PER_MINUTE;
   }
+
+  setTotalMinutes(minutes: number): void {
+    this.elapsedGameMs = minutes * GAME_MS_PER_MINUTE;
+  }
+}
+
+export function formatClock(totalMinutes: number): string {
+  const { day, hour, minute } = worldTimeAt(totalMinutes);
+  return `Day ${day} · ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }

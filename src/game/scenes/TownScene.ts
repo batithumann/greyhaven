@@ -2,18 +2,20 @@ import Phaser from "phaser";
 import type { Dialogue, TicketOfficeView, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
 import {
-  boardingWindow,
-  checkBoarding,
-  greyhavenRoutes,
-  greyhavenToNorthbridge,
-  issueTicket,
-  ticketItemId,
-} from "../../domain/railway";
-import {
   addItem,
   inventoryToList,
-  type Inventory,
 } from "../../domain/inventory";
+import {
+  boardingWindow,
+  issueTicket,
+  routeById,
+  routesFrom,
+  type RailwayRoute,
+} from "../../domain/railway";
+import { formatClock } from "../../domain/worldClock";
+import type { GameSession } from "../GameSession";
+import { ITEM_LABELS } from "../itemLabels";
+import { getTown, type TownBuilding, type TownLayout } from "../towns";
 
 type Reporter = (snapshot: TownSnapshot) => void;
 
@@ -21,26 +23,16 @@ type Interactable = {
   x: number;
   y: number;
   radius: number;
-  kind: "npc" | "board" | "item" | "timetable" | "platform";
+  kind: "npc" | "board" | "item" | "timetable";
   id?: string;
   label: string;
+  text?: string;
+  routeId?: string;
   gameObject?: Phaser.GameObjects.GameObject;
 };
 
-const WORLD_WIDTH = 640;
-const WORLD_HEIGHT = 416;
 const PLAYER_SPEED = 65;
 const DOOR_WIDTH = 12;
-const TICKET_OFFICE = { x: 260, y: 105, width: 48, height: 40 };
-const TICKET_DOOR_FRONT = TICKET_OFFICE.y + TICKET_OFFICE.height / 2;
-const ITEM_LABELS = {
-  notes: "Field notes",
-  token: "Brass token",
-  ...Object.fromEntries(greyhavenRoutes.map((route) => [
-    ticketItemId(route),
-    `Ticket to ${route.destination}`,
-  ])),
-};
 
 const COLORS = {
   grass: 0x849676,
@@ -55,6 +47,8 @@ const COLORS = {
   paper: 0xe1d5ab,
   skin: 0xe4b990,
   gold: 0xe3c76b,
+  river: 0x3d5c63,
+  riverDark: 0x2a4448,
 };
 
 export class TownScene extends Phaser.Scene {
@@ -62,9 +56,10 @@ export class TownScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private obstacles!: Phaser.Physics.Arcade.StaticGroup;
-  private platformTrain!: Phaser.GameObjects.Container;
+  private platformTrains: { train: Phaser.GameObjects.Container; route: Readonly<RailwayRoute> }[] = [];
   private interactables: Interactable[] = [];
-  private inventory: Inventory = {};
+  private town!: TownLayout;
+  private ticketBuilding?: TownBuilding;
   private facing: Facing = "down";
   private dialogue: Dialogue | null = null;
   private ticketOffice: TicketOfficeView | null = null;
@@ -72,66 +67,84 @@ export class TownScene extends Phaser.Scene {
   private ticketDoorLocked = false;
   private interactPressed = false;
   private cancelPressed = false;
-  private message =
-    "Welcome to Greyhaven. Find the noticeboard or speak with Mara.";
-  private reporter: Reporter;
-  private readWorldMinute: () => number;
+  private message = "";
 
-  constructor(readWorldMinute: () => number, reporter: Reporter) {
+  constructor() {
     super("TownScene");
-    this.readWorldMinute = readWorldMinute;
-    this.reporter = reporter;
+  }
+
+  private get session(): GameSession {
+    return this.registry.get("session");
+  }
+
+  private get reporter(): Reporter {
+    return this.registry.get("report");
   }
 
   create() {
-    this.drawTown();
-    this.createPlayerTexture();
+    this.town = getTown(this.session.townId);
+    this.ticketBuilding = this.town.buildings.find((building) => building.ticketOffice);
+    this.interactables = [];
+    this.platformTrains = [];
+    this.dialogue = null;
+    this.ticketOffice = null;
+    this.ticketDirection = 0;
+    this.ticketDoorLocked = false;
+    this.interactPressed = false;
+    this.cancelPressed = false;
+    this.facing = "down";
+    this.message = this.town.welcome;
 
-    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.drawTown();
+    this.ensurePlayerTexture();
+
+    this.physics.world.setBounds(0, 0, this.town.width, this.town.height);
 
     this.obstacles = this.physics.add.staticGroup();
-
-    // A compact town with a few recognizable locations.
-    this.addBuilding(115, 105, 48, 40, "STORE");
-    this.addBuilding(TICKET_OFFICE.x, TICKET_OFFICE.y, TICKET_OFFICE.width, TICKET_OFFICE.height, "TICKETS");
-    this.addBuilding(425, 105, 64, 44, "STATION");
-    this.addBuilding(110, 325, 48, 40, "INN");
-    this.addBuilding(455, 325, 64, 40, "DEPOT");
-
-    for (const [x, y] of [
-      [40, 55],
-      [185, 55],
-      [355, 60],
-      [560, 115],
-      [45, 285],
-      [285, 365],
-      [560, 365],
-    ]) {
-      this.addTree(x, y);
+    if (this.town.river) {
+      const { y, height } = this.town.river;
+      this.addObstacle(this.town.width / 2, y + height / 2, this.town.width, height);
     }
 
-    this.player = this.physics.add.sprite(160, 205, "greyhaven-player");
+    for (const building of this.town.buildings) {
+      this.addBuilding(building.x, building.y, building.width, building.height, building.label);
+    }
+
+    for (const tree of this.town.trees) {
+      this.addTree(tree.x, tree.y);
+    }
+
+    this.player = this.physics.add.sprite(this.town.spawn.x, this.town.spawn.y, "greyhaven-player");
 
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
 
-    // Only the character's feet collide with obstacles.
     this.player.body?.setSize(10, 7);
     this.player.body?.setOffset(3, 9);
 
     this.physics.add.collider(this.player, this.obstacles);
 
-    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.cameras.main.setBounds(0, 0, this.town.width, this.town.height);
     this.cameras.main.startFollow(this.player);
     this.cameras.main.setZoom(1);
 
-    this.addPerson(210, 184, "Mara");
-    this.addBoard(265, 185);
-    this.addTimeTable(330, 185);
-    this.addPlatform(425, 164);
-    this.addItem(115, 245, "Field notes", "notes");
-    this.addItem(500, 245, "Brass token", "token");
+    for (const person of this.town.people) {
+      this.addPerson(person.x, person.y, person.name, person.text);
+    }
+    for (const board of this.town.boards) {
+      this.addBoard(board.x, board.y, board.text);
+    }
+    for (const timetable of this.town.timetables) {
+      this.addTimeTable(timetable.x, timetable.y, timetable.routeId);
+    }
+    for (const platform of this.town.platforms) {
+      this.addPlatform(platform.x, platform.y, platform.routeId);
+    }
+    for (const item of this.town.items) {
+      this.addItem(item.x, item.y, item.label, item.id);
+    }
 
+    this.input.keyboard?.removeAllKeys(true);
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys();
 
@@ -165,8 +178,16 @@ export class TownScene extends Phaser.Scene {
       return;
     }
 
-    const trainAtPlatform = boardingWindow(greyhavenToNorthbridge, this.readWorldMinute()).isOpen;
-    if (this.platformTrain.visible !== trainAtPlatform) this.platformTrain.setVisible(trainAtPlatform);
+    const minute = this.session.clock.totalMinutes;
+    for (const { train, route } of this.platformTrains) {
+      const visible = boardingWindow(route, minute).isOpen;
+      if (train.visible !== visible) train.setVisible(visible);
+    }
+
+    if (this.session.trip) {
+      if (this.session.depart()) this.scene.start("JourneyScene");
+      return;
+    }
 
     const pressedInteract = this.interactPressed;
     const pressedCancel = this.cancelPressed;
@@ -194,16 +215,23 @@ export class TownScene extends Phaser.Scene {
     if (movingNorth) y--;
     if (this.cursors.down.isDown || this.keys.S.isDown) y++;
 
-    // Diagonal steps use vertical facing. Standing still keeps the last facing.
     if (y !== 0) this.facing = y < 0 ? "up" : "down";
     else if (x !== 0) this.facing = x < 0 ? "left" : "right";
 
     const body = this.player.body;
-    if (y < 0 && !this.ticketDoorLocked && body &&
-        Math.abs(body.center.x - TICKET_OFFICE.x) <= DOOR_WIDTH / 2 &&
-        Math.abs(body.top - TICKET_DOOR_FRONT) <= 1) {
+    const office = this.ticketBuilding;
+    if (office && y < 0 && !this.ticketDoorLocked && body &&
+        Math.abs(body.center.x - office.x) <= DOOR_WIDTH / 2 &&
+        Math.abs(body.top - (office.y + office.height / 2)) <= 1) {
       this.player.setVelocity(0, 0);
-      this.ticketOffice = { selectedIndex: 0, receipt: "" };
+      this.ticketOffice = {
+        selectedIndex: 0,
+        receipt: "",
+        destinations: routesFrom(this.town.id).map((route) => ({
+          id: route.id,
+          destination: route.destination,
+        })),
+      };
       this.publish();
       return;
     }
@@ -221,30 +249,37 @@ export class TownScene extends Phaser.Scene {
 
   private drawTown() {
     const g = this.add.graphics();
+    const { width, height } = this.town;
 
-    // Ground
     g.fillStyle(COLORS.grass);
-    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillRect(0, 0, width, height);
 
-    // Main roads
+    const { horizontal, vertical } = this.town.roads;
     g.fillStyle(COLORS.path);
-    g.fillRect(0, 190, WORLD_WIDTH, 42);
-    g.fillRect(292, 0, 40, WORLD_HEIGHT);
+    g.fillRect(0, horizontal.y, width, horizontal.height);
+    g.fillRect(vertical.x, 0, vertical.width, height);
 
-    // Road edges
     g.fillStyle(COLORS.pathDetail);
-    g.fillRect(0, 190, WORLD_WIDTH, 2);
-    g.fillRect(0, 230, WORLD_WIDTH, 2);
-    g.fillRect(292, 0, 2, WORLD_HEIGHT);
-    g.fillRect(330, 0, 2, WORLD_HEIGHT);
+    g.fillRect(0, horizontal.y, width, 2);
+    g.fillRect(0, horizontal.y + horizontal.height - 2, width, 2);
+    g.fillRect(vertical.x, 0, 2, height);
+    g.fillRect(vertical.x + vertical.width - 2, 0, 2, height);
 
-    // Small patches of grass
+    if (this.town.river) {
+      g.fillStyle(COLORS.river);
+      g.fillRect(0, this.town.river.y, width, this.town.river.height);
+      g.fillStyle(COLORS.riverDark);
+      g.fillRect(0, this.town.river.y, width, 2);
+    }
+
     g.fillStyle(COLORS.grassDark);
-    for (let y = 20; y < WORLD_HEIGHT; y += 32) {
-      for (let x = 20; x < WORLD_WIDTH; x += 48) {
-        if ((y > 185 && y < 237) || (x > 287 && x < 337)) {
-          continue;
-        }
+    for (let y = 20; y < height; y += 32) {
+      for (let x = 20; x < width; x += 48) {
+        const onRoad =
+          (y > horizontal.y - 5 && y < horizontal.y + horizontal.height + 5) ||
+          (x > vertical.x - 5 && x < vertical.x + vertical.width + 5);
+        const onRiver = this.town.river && y >= this.town.river.y;
+        if (onRoad || onRiver) continue;
 
         g.fillRect(x, y, 3, 1);
         g.fillRect(x + 5, y + 3, 2, 1);
@@ -254,31 +289,27 @@ export class TownScene extends Phaser.Scene {
     g.setDepth(-10);
   }
 
-  private createPlayerTexture() {
+  private ensurePlayerTexture() {
+    if (this.textures.exists("greyhaven-player")) return;
+
     const g = this.add.graphics();
 
-    // 16x16 placeholder pixel-art adventurer.
     g.fillStyle(COLORS.outline);
     g.fillRect(4, 1, 8, 4);
 
-    // Hair
     g.fillStyle(COLORS.roofDark);
     g.fillRect(5, 2, 6, 3);
 
-    // Face
     g.fillStyle(COLORS.skin);
     g.fillRect(5, 5, 6, 4);
 
-    // Jacket
     g.fillStyle(COLORS.wood);
     g.fillRect(4, 9, 8, 4);
 
-    // Arms
     g.fillStyle(COLORS.skin);
     g.fillRect(3, 9, 1, 4);
     g.fillRect(12, 9, 1, 4);
 
-    // Legs
     g.fillStyle(COLORS.outline);
     g.fillRect(5, 13, 2, 3);
     g.fillRect(9, 13, 2, 3);
@@ -302,7 +333,6 @@ export class TownScene extends Phaser.Scene {
 
     this.add.rectangle(x, y - h / 2 + 1, w, 3, COLORS.roofDark).setDepth(4);
 
-    // Door
     this.add.rectangle(x, y + h / 2 - 8, DOOR_WIDTH, 16, COLORS.wood).setDepth(4);
 
     this.add
@@ -337,7 +367,7 @@ export class TownScene extends Phaser.Scene {
     this.obstacles.add(this.add.zone(x, y, width, height));
   }
 
-  private addPerson(x: number, y: number, label: string) {
+  private addPerson(x: number, y: number, label: string, text: string) {
     this.add.rectangle(x, y - 5, 8, 7, COLORS.skin).setDepth(6);
 
     this.add.rectangle(x, y + 3, 10, 9, COLORS.roofDark).setDepth(6);
@@ -353,10 +383,11 @@ export class TownScene extends Phaser.Scene {
       radius: 25,
       kind: "npc",
       label,
+      text,
     });
   }
 
-  private addBoard(x: number, y: number) {
+  private addBoard(x: number, y: number, text: string) {
     this.add.rectangle(x, y, 18, 16, COLORS.wood).setDepth(5);
 
     this.add.rectangle(x, y - 2, 14, 10, COLORS.paper).setDepth(6);
@@ -368,10 +399,11 @@ export class TownScene extends Phaser.Scene {
       radius: 24,
       kind: "board",
       label: "noticeboard",
+      text,
     });
   }
 
-  private addTimeTable(x: number, y: number) {
+  private addTimeTable(x: number, y: number, routeId: string) {
     this.add.rectangle(x, y, 18, 16, COLORS.wood).setDepth(5);
 
     this.add.rectangle(x, y - 2, 14, 10, COLORS.paper).setDepth(6);
@@ -392,6 +424,7 @@ export class TownScene extends Phaser.Scene {
       radius: 24,
       kind: "timetable",
       label: "timetable",
+      routeId,
     });
   }
 
@@ -413,29 +446,60 @@ export class TownScene extends Phaser.Scene {
     });
   }
 
-  private addPlatform(x: number, y: number) {
-    this.add.rectangle(x, y, 84, 34, COLORS.pathDetail).setDepth(0);
+  private addPlatform(x: number, y: number, routeId: string) {
+    const route = routeById(routeId);
+    if (!route) return;
+
+    const signX = x + 57;
+    const trainY = y - 18;
+    this.add.rectangle(x + 16, y, 116, 34, COLORS.pathDetail).setDepth(0);
     this.add.rectangle(x, y - 14, 96, 2, COLORS.wood).setDepth(1);
     this.add.rectangle(x, y - 21, 96, 2, COLORS.wood).setDepth(1);
-    this.add.rectangle(x, y, 42, 12, COLORS.wood).setDepth(5);
-    this.add.text(x, y, "PLATFORM", {
+    this.add.rectangle(signX, y, 42, 12, COLORS.wood).setDepth(5);
+    this.add.text(signX, y, "PLATFORM", {
       fontFamily: "monospace",
       fontSize: "7px",
       color: "#e1d5ab",
     }).setOrigin(0.5).setDepth(6);
-    this.addObstacle(x, y, 42, 12);
-    this.interactables.push({ x, y, radius: 27, kind: "platform", label: "platform" });
+    this.addObstacle(signX, y, 42, 12);
+
+    // Keep the track clear when empty so the train cannot arrive on top of the player.
+    const track = this.add.zone(x, trainY, 70, 14);
+    this.physics.add.existing(track, true);
+    this.physics.add.collider(this.player, track, () => this.touchTrain(route));
 
     const train = this.add.graphics();
     train.fillStyle(COLORS.outline).fillRect(-35, -7, 70, 14);
     train.fillStyle(COLORS.roofDark).fillRect(-33, -5, 42, 10);
     train.fillStyle(COLORS.wood).fillRect(12, -5, 21, 10);
     train.fillStyle(COLORS.paper);
-    for (const windowX of [-29, -18, -7, 4, 17]) {
+    for (const windowX of [-29, -18, 4, 17]) {
       train.fillRect(windowX, -3, 5, 4);
     }
+    train.fillStyle(COLORS.paper).fillRect(-8, -5, 8, 12);
+    train.fillStyle(COLORS.outline).fillRect(-6, -3, 4, 10);
     train.fillStyle(COLORS.gold).fillRect(32, -3, 2, 5);
-    this.platformTrain = this.add.container(x, y - 18, [train]).setDepth(4).setVisible(false);
+    this.platformTrains.push({
+      train: this.add.container(x, trainY, [train]).setDepth(4).setVisible(false),
+      route,
+    });
+  }
+
+  private touchTrain(route: Readonly<RailwayRoute>) {
+    if (this.dialogue || this.ticketOffice) return;
+
+    const result = this.session.board(route);
+    if (result?.kind === "confirmed") {
+      this.player.disableBody(true, true);
+      this.message = `On board for ${route.destination}. Departure ${formatClock(result.departure)}.`;
+      this.publish();
+    } else if (result?.kind === "ticket-required") {
+      const message = `Get a free ${route.destination} ticket at the TICKETS building to board.`;
+      if (this.message !== message) {
+        this.message = message;
+        this.publish();
+      }
+    }
   }
 
   private interact(target?: Interactable) {
@@ -447,35 +511,20 @@ export class TownScene extends Phaser.Scene {
 
     switch (target.kind) {
       case "npc":
-        this.dialogue = {
-          kind: "text",
-          text: "Mara: Trains still run, but fewer people are getting off than getting on.",
-        };
+        this.dialogue = { kind: "text", text: target.text ?? "" };
         break;
 
       case "board":
-        this.dialogue = {
-          kind: "text",
-          text: "NOTICE: Report unusual lights along the Northbridge line.",
-        };
+        this.dialogue = { kind: "text", text: target.text ?? "" };
         break;
 
       case "timetable":
-        this.dialogue = { kind: "timetable" };
+        this.dialogue = { kind: "timetable", routeId: target.routeId ?? "" };
         break;
-
-      case "platform": {
-        const result = checkBoarding(greyhavenToNorthbridge, this.readWorldMinute(), this.inventory);
-        this.dialogue = { kind: "platform", result };
-        this.message = result.kind === "confirmed"
-          ? `Boarding confirmed for ${greyhavenToNorthbridge.destination}.`
-          : "Checked boarding at the platform.";
-        break;
-      }
 
       case "item":
         if (target.id) {
-          this.inventory = addItem(this.inventory, target.id);
+          this.session.inventory = addItem(this.session.inventory, target.id);
 
           this.message = `Collected ${target.label}.`;
           target.gameObject?.destroy();
@@ -498,28 +547,30 @@ export class TownScene extends Phaser.Scene {
   private updateTicketOffice(office: TicketOfficeView, confirm: boolean, leave: boolean) {
     const direction = this.ticketDirection;
     this.ticketDirection = 0;
+    const routes = routesFrom(this.town.id);
     if (leave) {
       this.ticketOffice = null;
-      // Require a fresh northward step before entering through the same door again.
       this.ticketDoorLocked = this.cursors.up.isDown || this.keys.W.isDown;
       this.facing = "down";
-      this.player.body?.reset(TICKET_OFFICE.x, TICKET_DOOR_FRONT + 14);
+      if (this.ticketBuilding) {
+        this.player.body?.reset(this.ticketBuilding.x, this.ticketBuilding.y + this.ticketBuilding.height / 2 + 14);
+      }
       this.publish();
       return;
     }
 
-    const selectedIndex = Phaser.Math.Clamp(office.selectedIndex + direction, 0, greyhavenRoutes.length - 1);
-    const route = greyhavenRoutes[selectedIndex];
+    const selectedIndex = Phaser.Math.Clamp(office.selectedIndex + direction, 0, Math.max(routes.length - 1, 0));
+    const route = routes[selectedIndex];
     if (confirm && route) {
-      const updatedInventory = issueTicket(this.inventory, route);
-      this.message = updatedInventory === this.inventory
+      const updatedInventory = issueTicket(this.session.inventory, route);
+      this.message = updatedInventory === this.session.inventory
         ? `You already have a ticket to ${route.destination}.`
         : `Collected a free ticket to ${route.destination}.`;
-      this.inventory = updatedInventory;
-      this.ticketOffice = { selectedIndex, receipt: this.message };
+      this.session.inventory = updatedInventory;
+      this.ticketOffice = { ...office, selectedIndex, receipt: this.message };
       this.publish();
     } else if (selectedIndex !== office.selectedIndex) {
-      this.ticketOffice = { selectedIndex, receipt: "" };
+      this.ticketOffice = { ...office, selectedIndex, receipt: "" };
       this.publish();
     }
   }
@@ -529,7 +580,10 @@ export class TownScene extends Phaser.Scene {
       message: this.message,
       dialogue: this.dialogue,
       ticketOffice: this.ticketOffice,
-      inventory: inventoryToList(this.inventory, ITEM_LABELS),
+      inventory: inventoryToList(this.session.inventory, ITEM_LABELS),
+      placeName: this.town.name,
+      placeEyebrow: this.town.eyebrow,
+      leadTitle: this.town.leadTitle,
     });
   }
 }

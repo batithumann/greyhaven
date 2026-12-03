@@ -1,22 +1,36 @@
-import { addItem, type Inventory } from './inventory';
+import { addItem, removeItem, type Inventory } from './inventory';
 
-type RailwayRoute = {
+export type RailwayRoute = {
   id: string;
   origin: string;
   destination: string;
+  originTownId: string;
+  destinationTownId: string;
   intervalMinutes: number;
   boardingMinutes: number;
+  travelMinutes: number;
 };
 
 export const greyhavenToNorthbridge: Readonly<RailwayRoute> = {
   id: 'greyhaven-northbridge',
   origin: 'Greyhaven',
   destination: 'Northbridge',
+  originTownId: 'greyhaven',
+  destinationTownId: 'northbridge',
   intervalMinutes: 60,
-  boardingMinutes: 5,
+  boardingMinutes: 10,
+  travelMinutes: 60,
 };
 
 export const greyhavenRoutes: readonly Readonly<RailwayRoute>[] = [greyhavenToNorthbridge];
+
+export function routesFrom(originTownId: string): readonly Readonly<RailwayRoute>[] {
+  return greyhavenRoutes.filter((route) => route.originTownId === originTownId);
+}
+
+export function routeById(id: string): Readonly<RailwayRoute> | undefined {
+  return greyhavenRoutes.find((route) => route.id === id);
+}
 
 export function nextDepartureMinute(route: RailwayRoute, currentMinute: number): number {
   return (Math.floor(currentMinute / route.intervalMinutes) + 1) * route.intervalMinutes;
@@ -29,6 +43,14 @@ export function ticketItemId(route: RailwayRoute): string {
 export function issueTicket(inventory: Inventory, route: RailwayRoute): Inventory {
   const id = ticketItemId(route);
   return inventory[id] ? inventory : addItem(inventory, id);
+}
+
+export function useTicket(inventory: Inventory, route: RailwayRoute): Inventory {
+  return removeItem(inventory, ticketItemId(route));
+}
+
+export function arrivalMinute(route: RailwayRoute, departureMinute: number): number {
+  return departureMinute + route.travelMinutes;
 }
 
 export function boardingWindow(route: RailwayRoute, currentMinute: number) {

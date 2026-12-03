@@ -1,0 +1,132 @@
+export type TownBuilding = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  ticketOffice?: boolean;
+};
+
+export type TownLayout = {
+  id: string;
+  name: string;
+  eyebrow: string;
+  leadTitle: string;
+  welcome: string;
+  width: number;
+  height: number;
+  spawn: { x: number; y: number };
+  roads: {
+    horizontal: { y: number; height: number };
+    vertical: { x: number; width: number };
+  };
+  buildings: TownBuilding[];
+  trees: { x: number; y: number }[];
+  people: { x: number; y: number; name: string; text: string }[];
+  boards: { x: number; y: number; text: string }[];
+  timetables: { x: number; y: number; routeId: string }[];
+  platforms: { x: number; y: number; routeId: string }[];
+  items: { x: number; y: number; id: string; label: string }[];
+  river?: { y: number; height: number };
+};
+
+const greyhaven: TownLayout = {
+  id: "greyhaven",
+  name: "Greyhaven",
+  eyebrow: "FIELD OFFICE · NORTH DISTRICT",
+  leadTitle: "The quiet town",
+  welcome: "Welcome to Greyhaven. Find the noticeboard or speak with Mara.",
+  width: 640,
+  height: 416,
+  spawn: { x: 160, y: 205 },
+  roads: {
+    horizontal: { y: 190, height: 42 },
+    vertical: { x: 292, width: 40 },
+  },
+  buildings: [
+    { x: 115, y: 105, width: 48, height: 40, label: "STORE" },
+    { x: 260, y: 105, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
+    { x: 425, y: 105, width: 64, height: 44, label: "STATION" },
+    { x: 110, y: 325, width: 48, height: 40, label: "INN" },
+    { x: 455, y: 325, width: 64, height: 40, label: "DEPOT" },
+  ],
+  trees: [
+    { x: 40, y: 55 },
+    { x: 185, y: 55 },
+    { x: 355, y: 60 },
+    { x: 560, y: 115 },
+    { x: 45, y: 285 },
+    { x: 285, y: 365 },
+    { x: 560, y: 365 },
+  ],
+  people: [
+    {
+      x: 210,
+      y: 184,
+      name: "Mara",
+      text: "Mara: Trains still run, but fewer people are getting off than getting on.",
+    },
+  ],
+  boards: [
+    {
+      x: 265,
+      y: 185,
+      text: "NOTICE: Report unusual lights along the Northbridge line.",
+    },
+  ],
+  timetables: [{ x: 330, y: 185, routeId: "greyhaven-northbridge" }],
+  platforms: [{ x: 425, y: 164, routeId: "greyhaven-northbridge" }],
+  items: [
+    { x: 115, y: 245, id: "notes", label: "Field notes" },
+    { x: 500, y: 245, id: "token", label: "Brass token" },
+  ],
+};
+
+const northbridge: TownLayout = {
+  id: "northbridge",
+  name: "Northbridge",
+  eyebrow: "FIELD OFFICE · RIVER LINE",
+  leadTitle: "The empty platform",
+  welcome: "Northbridge is quieter than the timetable promised. The station log is posted outside.",
+  width: 480,
+  height: 320,
+  spawn: { x: 240, y: 168 },
+  roads: {
+    horizontal: { y: 148, height: 42 },
+    vertical: { x: 220, width: 40 },
+  },
+  buildings: [
+    { x: 80, y: 88, width: 48, height: 40, label: "MILL" },
+    { x: 240, y: 84, width: 64, height: 44, label: "STATION" },
+    { x: 390, y: 88, width: 48, height: 40, label: "HALL" },
+    { x: 90, y: 230, width: 48, height: 40, label: "HOUSE" },
+  ],
+  trees: [
+    { x: 30, y: 50 },
+    { x: 160, y: 48 },
+    { x: 430, y: 52 },
+    { x: 30, y: 170 },
+    { x: 450, y: 175 },
+    { x: 250, y: 250 },
+  ],
+  people: [],
+  boards: [
+    {
+      x: 310,
+      y: 168,
+      text: "STATION LOG: 02:10 — pale lights over the east river. Today's southbound carriages were empty.",
+    },
+  ],
+  timetables: [],
+  platforms: [],
+  items: [],
+  river: { y: 292, height: 28 },
+};
+
+const towns: Record<string, TownLayout> = { greyhaven, northbridge };
+
+export function getTown(id: string): TownLayout {
+  const town = towns[id];
+  if (!town) throw new Error(`Unknown town: ${id}`);
+  return town;
+}

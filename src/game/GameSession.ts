@@ -1,0 +1,68 @@
+import { type Inventory } from "../domain/inventory";
+import {
+  arrivalMinute,
+  checkBoarding,
+  useTicket,
+  type BoardingResult,
+  type RailwayRoute,
+} from "../domain/railway";
+import { WorldClock } from "../domain/worldClock";
+
+type Trip = {
+  phase: "waiting" | "traveling";
+  route: Readonly<RailwayRoute>;
+  departureMinute: number;
+};
+
+export class GameSession {
+  readonly clock = new WorldClock(8 * 60);
+  inventory: Inventory = {};
+  townId = "greyhaven";
+  private currentTrip: Trip | null = null;
+
+  get trip(): Readonly<Trip> | null {
+    return this.currentTrip;
+  }
+
+  board(route: Readonly<RailwayRoute>): BoardingResult | undefined {
+    if (this.trip || route.originTownId !== this.townId) return;
+
+    const result = checkBoarding(route, this.clock.totalMinutes, this.inventory);
+    if (result.kind === "confirmed") {
+      this.currentTrip = { phase: "waiting", route, departureMinute: result.departure };
+    }
+    return result;
+  }
+
+  advanceRealTime(elapsedMs: number) {
+    const trip = this.trip;
+    if (trip?.phase === "traveling") return;
+
+    this.clock.advanceRealTime(elapsedMs);
+    // A delayed frame cannot carry a boarded player past the scheduled departure.
+    if (trip && this.clock.totalMinutes >= trip.departureMinute) {
+      this.clock.setTotalMinutes(trip.departureMinute);
+    }
+  }
+
+  depart(): boolean {
+    const trip = this.trip;
+    if (trip?.phase !== "waiting" || this.clock.totalMinutes < trip.departureMinute) {
+      return false;
+    }
+
+    this.inventory = useTicket(this.inventory, trip.route);
+    this.currentTrip = { ...trip, phase: "traveling" };
+    return true;
+  }
+
+  arrive(): boolean {
+    const trip = this.trip;
+    if (trip?.phase !== "traveling") return false;
+
+    this.clock.setTotalMinutes(arrivalMinute(trip.route, trip.departureMinute));
+    this.townId = trip.route.destinationTownId;
+    this.currentTrip = null;
+    return true;
+  }
+}

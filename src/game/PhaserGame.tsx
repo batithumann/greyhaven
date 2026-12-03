@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import { useEffect, useRef } from "react";
 import type { GameSnapshot, TownSnapshot } from "../app/App";
-import { WorldClock } from "../domain/worldClock";
+import { GameSession } from "./GameSession";
+import { JourneyScene } from "./scenes/JourneyScene";
 import { TownScene } from "./scenes/TownScene";
 
 type Props = { onSnapshot: (snapshot: GameSnapshot) => void };
@@ -14,52 +15,51 @@ export default function PhaserGame({ onSnapshot }: Props) {
   useEffect(() => {
     if (!hostRef.current) return;
 
-    const clock = new WorldClock(8 * 60);
+    const session = new GameSession();
     let townSnapshot: TownSnapshot | undefined;
-    let publishedMinute = clock.totalMinutes;
+    let publishedMinute = session.clock.totalMinutes;
 
     const publish = () => {
       if (!townSnapshot) return;
-      publishedMinute = clock.totalMinutes;
+      publishedMinute = session.clock.totalMinutes;
       callbackRef.current({ ...townSnapshot, worldMinute: publishedMinute });
+    };
+
+    const report = (snapshot: TownSnapshot) => {
+      townSnapshot = snapshot;
+      publish();
     };
 
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: hostRef.current,
-
-      // Low-resolution game world
       width: 320,
       height: 200,
-
       backgroundColor: "#71836b",
-
-      // Crisp pixel-art rendering
       pixelArt: true,
       roundPixels: true,
-
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
         width: 320,
         height: 200,
       },
-
       physics: {
         default: "arcade",
         arcade: { debug: false },
       },
-
-      scene: [new TownScene(() => clock.totalMinutes, (snapshot) => {
-        townSnapshot = snapshot;
-        publish();
-      })],
+      callbacks: {
+        preBoot: (booting) => {
+          booting.registry.set("session", session);
+          booting.registry.set("report", report);
+        },
+      },
+      scene: [TownScene, JourneyScene],
     });
 
     const advanceClock = () => {
-      // Use the frame's elapsed time before Phaser smooths it for simulation.
-      clock.advanceRealTime(game.loop.rawDelta);
-      if (clock.totalMinutes !== publishedMinute) publish();
+      session.advanceRealTime(game.loop.rawDelta);
+      if (session.clock.totalMinutes !== publishedMinute) publish();
     };
     game.events.on(Phaser.Core.Events.PRE_STEP, advanceClock);
 

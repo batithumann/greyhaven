@@ -1,36 +1,26 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
-import { greyhavenRoutes, greyhavenToNorthbridge, nextDepartureMinute, type BoardingResult } from '../domain/railway';
-import { worldTimeAt, type WorldTime } from '../domain/worldClock';
+import { boardingWindow, routeById } from '../domain/railway';
+import { formatClock } from '../domain/worldClock';
 
 export type Dialogue =
   | { kind: 'text'; text: string }
-  | { kind: 'timetable' }
-  | { kind: 'platform'; result: BoardingResult };
-export type TicketOfficeView = { selectedIndex: number; receipt: string };
+  | { kind: 'timetable'; routeId: string };
+export type TicketOfficeView = {
+  selectedIndex: number;
+  receipt: string;
+  destinations: { id: string; destination: string }[];
+};
 export type TownSnapshot = {
   inventory: string[];
   message: string;
   dialogue: Dialogue | null;
   ticketOffice: TicketOfficeView | null;
+  placeName: string;
+  placeEyebrow: string;
+  leadTitle: string;
 };
 export type GameSnapshot = TownSnapshot & { worldMinute: number };
-
-function formatClock({ day, hour, minute }: WorldTime): string {
-  return `Day ${day} · ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
-
-function boardingMessage(result: BoardingResult): string {
-  const { destination } = greyhavenToNorthbridge;
-  switch (result.kind) {
-    case 'waiting':
-      return `Next boarding for ${destination} opens at ${formatClock(worldTimeAt(result.opensAt))}.`;
-    case 'ticket-required':
-      return `A ticket to ${destination} is required. Get a free ticket at the TICKETS building.`;
-    case 'confirmed':
-      return `Boarding confirmed for ${destination}. Departure ${formatClock(worldTimeAt(result.departure))}.`;
-  }
-}
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<TownSnapshot & { worldMinute: number | null }>({
@@ -39,21 +29,27 @@ export default function App() {
     dialogue: null,
     ticketOffice: null,
     worldMinute: null,
+    placeName: 'Greyhaven',
+    placeEyebrow: 'FIELD OFFICE · NORTH DISTRICT',
+    leadTitle: 'The quiet town',
   });
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
   const { ticketOffice } = snapshot;
-  const nextDeparture = snapshot.dialogue?.kind === 'timetable' && snapshot.worldMinute !== null
-    ? nextDepartureMinute(greyhavenToNorthbridge, snapshot.worldMinute)
+  const timetableRoute = snapshot.dialogue?.kind === 'timetable'
+    ? routeById(snapshot.dialogue.routeId)
+    : null;
+  const boarding = timetableRoute && snapshot.worldMinute !== null
+    ? boardingWindow(timetableRoute, snapshot.worldMinute)
     : null;
 
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div><span className="eyebrow">FIELD OFFICE · NORTH DISTRICT</span><h1>GREYHAVEN</h1></div>
+        <div><span className="eyebrow">{snapshot.placeEyebrow}</span><h1>{snapshot.placeName.toUpperCase()}</h1></div>
         {snapshot.worldMinute !== null && (
           <div className="world-clock" role="group" aria-label="World time">
-            {formatClock(worldTimeAt(snapshot.worldMinute))}
+            {formatClock(snapshot.worldMinute)}
           </div>
         )}
       </header>
@@ -65,9 +61,9 @@ export default function App() {
               <section className="ticket-office" aria-labelledby="ticket-office-title">
                 <h2 id="ticket-office-title">Ticket counter</h2>
                 <ul className="ticket-destinations" aria-label="Destinations">
-                  {greyhavenRoutes.map((route, index) => (
-                    <li key={route.id} aria-current={index === ticketOffice.selectedIndex ? 'true' : undefined}>
-                      <span>{route.destination}</span>
+                  {ticketOffice.destinations.map((destination, index) => (
+                    <li key={destination.id} aria-current={index === ticketOffice.selectedIndex ? 'true' : undefined}>
+                      <span>{destination.destination}</span>
                       <span>Free</span>
                     </li>
                   ))}
@@ -82,26 +78,27 @@ export default function App() {
             )}
             {snapshot.dialogue !== null && (
               <div className="dialogue-box" role="status">
-                {nextDeparture !== null && (
+                {boarding && timetableRoute && (
                   <p>
-                    Next train to {greyhavenToNorthbridge.destination}
+                    Next train to {timetableRoute.destination}
                     <br />
-                    {formatClock(worldTimeAt(nextDeparture))}
+                    {formatClock(boarding.departure)}
+                    <br />
+                    {boarding.isOpen
+                      ? 'Boarding now. Walk up to the train with your ticket.'
+                      : `Boarding opens ${formatClock(boarding.opensAt)}.`}
                   </p>
                 )}
                 {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
-                {snapshot.dialogue.kind === 'platform' && <p>{boardingMessage(snapshot.dialogue.result)}</p>}
-                <span><kbd>E</kbd> {snapshot.dialogue.kind === 'platform' && snapshot.dialogue.result.kind === 'confirmed'
-                  ? 'Return to platform'
-                  : 'Close'}</span>
+                <span><kbd>E</kbd> Close</span>
               </div>
             )}
           </div>
         </div>
         <aside className="panel">
           <span className="eyebrow">CURRENT LEAD</span>
-          <h2>The quiet town</h2>
-          <p className="report">{snapshot.message}</p>
+          <h2>{snapshot.leadTitle}</h2>
+          <p className="report" aria-live="polite">{snapshot.message}</p>
           <div className="rule" />
           <span className="eyebrow">FIELD INVENTORY</span>
           {snapshot.inventory.length === 0

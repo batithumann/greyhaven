@@ -30,4 +30,12 @@ describe('WorldClock', () => {
     clock.advanceRealTime(500);
     expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 2, hour: 1, minute: 0 });
   });
+
+  it('sets an exact minute and discards leftover real time', () => {
+    const clock = new WorldClock(9 * 60);
+    clock.advanceRealTime(1_000);
+    clock.setTotalMinutes(10 * 60);
+    expect(clock.totalMinutes).toBe(10 * 60);
+    expect(worldTimeAt(clock.totalMinutes)).toEqual({ day: 1, hour: 10, minute: 0 });
+  });
 });
