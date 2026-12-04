@@ -1,4 +1,5 @@
 import { eastwickToNorthbridge, greyhavenToNorthbridge, northbridgeToEastwick, northbridgeToGreyhaven } from "../domain/railway";
+import type { BoardClueId, FollowUpId } from "../domain/mystery";
 
 export type TownBuilding = {
   x: number;
@@ -25,8 +26,15 @@ export type TownLayout = {
   };
   buildings: TownBuilding[];
   trees: { x: number; y: number }[];
-  people: { x: number; y: number; name: string; text: string }[];
-  boards: { x: number; y: number; text: string }[];
+  people: { x: number; y: number; name: string; text: string; followUpId?: FollowUpId }[];
+  boards: {
+    x: number;
+    y: number;
+    text: string;
+    clueId?: BoardClueId;
+    marker?: string;
+    lockedText?: string;
+  }[];
   timetables: { x: number; y: number; routeId: string }[];
   platforms: { x: number; y: number; routeId: string }[];
   items: { x: number; y: number; id: string; label: string }[];
@@ -68,6 +76,7 @@ const greyhaven: TownLayout = {
       x: 210,
       y: 184,
       name: "Mara",
+      followUpId: "night-relief",
       text: "Mara: Trains still run, but fewer people are getting off than getting on.",
     },
   ],
@@ -75,7 +84,23 @@ const greyhaven: TownLayout = {
     {
       x: 265,
       y: 185,
-      text: "NOTICE: Report unusual lights along the Northbridge line.",
+      text: "NOTICE: Report unusual lights along the Northbridge line. Check the station log in Northbridge.",
+    },
+    {
+      x: 455,
+      y: 362,
+      marker: "KEYS",
+      clueId: "depot-key-register",
+      lockedText: "DEPOT KEY REGISTER: The entries are sorted by signal box. Which key should you look for?",
+      text: "EASTWICK SPARE KEY: Signed out at 01:45 by “Night Relief.” The duty roster lists no relief shift that night.",
+    },
+    {
+      x: 518,
+      y: 348,
+      marker: "RUN LOG",
+      clueId: "inspection-report",
+      lockedText: "DEPOT RUN LOG: The reports are filed by train and date. Which run should you look for?",
+      text: "E. VENN, LINE INSPECTOR — I took the old coach to Eastwick after a washout report. I signed out the spare key as Night Relief and signaled by hand. The bridge was closed before the first passenger train.",
     },
   ],
   timetables: [{ x: 330, y: 185, routeId: greyhavenToNorthbridge.id }],
@@ -121,6 +146,7 @@ const northbridge: TownLayout = {
       x: 310,
       y: 168,
       text: "STATION LOG: 02:10 — pale lights over the east river. The signal came from Eastwick after its line closed. Ask the signal keeper.",
+      clueId: "northbridge-station-log",
     },
   ],
   timetables: [
@@ -168,6 +194,7 @@ const eastwick: TownLayout = {
       x: 307,
       y: 130,
       name: "Iona",
+      followUpId: "signal",
       text: "Iona: Three flashes means a train wants the line cleared. I saw them at 02:10. Our signal lamp had already been taken off its post.",
     },
   ],
@@ -176,6 +203,7 @@ const eastwick: TownLayout = {
       x: 345,
       y: 159,
       text: "MAINTENANCE LOG: Eastwick signal lamp removed at 23:40. No overnight services authorized.",
+      clueId: "eastwick-maintenance-log",
     },
   ],
   timetables: [{ x: 141, y: 150, routeId: eastwickToNorthbridge.id }],

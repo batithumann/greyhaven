@@ -11,6 +11,56 @@ import { GameSession } from "./GameSession";
 
 const route = greyhavenToNorthbridge;
 
+describe("field notebook", () => {
+  it("unlocks each piece of evidence and records the final report once", () => {
+    const session = new GameSession();
+    expect(session.recordClue("depot-key-register")).toBe(false);
+    expect(session.recordClue("inspection-report")).toBe(false);
+    session.recordClue("northbridge-station-log");
+    session.recordClue("eastwick-maintenance-log");
+    expect(session.recordClue("depot-key-register")).toBe(false);
+
+    expect(session.askFollowUp("signal")).toBe(true);
+    expect(session.askFollowUp("night-relief")).toBe(false);
+    expect(session.recordClue("depot-key-register")).toBe(true);
+    expect(session.recordClue("depot-key-register")).toBe(true);
+    expect(session.recordClue("inspection-report")).toBe(false);
+    expect(session.notebook).toEqual([
+      "northbridge-station-log",
+      "eastwick-maintenance-log",
+      "iona-testimony",
+      "depot-key-register",
+    ]);
+    expect(session.canAsk("night-relief")).toBe(true);
+    expect(session.askFollowUp("night-relief")).toBe(true);
+    expect(session.canAsk("night-relief")).toBe(false);
+    expect(session.askFollowUp("night-relief")).toBe(false);
+    expect(session.notebook.filter(id => id === "mara-testimony")).toEqual(["mara-testimony"]);
+    expect(session.recordClue("inspection-report")).toBe(true);
+    expect(session.recordClue("inspection-report")).toBe(true);
+    expect(session.notebook.filter(id => id === "inspection-report")).toEqual(["inspection-report"]);
+  });
+
+  it.each([
+    ["northbridge-station-log", "eastwick-maintenance-log"],
+    ["eastwick-maintenance-log", "northbridge-station-log"],
+  ] as const)("unlocks Iona's follow-up after %s and %s", (first, second) => {
+    const session = new GameSession();
+    expect(session.askFollowUp("signal")).toBe(false);
+    session.recordClue(first);
+    session.recordClue(first);
+    expect(session.notebook).toEqual([first]);
+    expect(session.canAsk("signal")).toBe(false);
+    expect(session.askFollowUp("signal")).toBe(false);
+
+    session.recordClue(second);
+    expect(session.canAsk("signal")).toBe(true);
+    expect(session.askFollowUp("signal")).toBe(true);
+    expect(session.askFollowUp("signal")).toBe(false);
+    expect(session.notebook).toEqual([first, second, "iona-testimony"]);
+  });
+});
+
 describe("GameSession journey", () => {
   it("waits for the scheduled departure, consumes one ticket, and arrives across midnight", () => {
     const session = new GameSession();
@@ -64,6 +114,7 @@ describe("GameSession journey", () => {
     expect(session.arrive()).toBe(true);
 
     expect(routesFrom(session.townId)).toEqual([northbridgeToGreyhaven, northbridgeToEastwick]);
+    session.recordClue("northbridge-station-log");
     expect(session.hasCollectedItem("notes")).toBe(false);
     session.clock.setTotalMinutes(10 * 60 + 59);
     expect(session.board(northbridgeToGreyhaven)).toEqual({ kind: "ticket-required" });
@@ -79,6 +130,7 @@ describe("GameSession journey", () => {
     expect(session.collectItem("notes")).toBe(false);
     expect(session.hasCollectedItem("token")).toBe(false);
     expect(session.inventory).toEqual({ notes: 1 });
+    expect(session.notebook).toEqual(["northbridge-station-log"]);
   });
 
   it("requires the correct ticket at the Northbridge branch and returns from Eastwick", () => {

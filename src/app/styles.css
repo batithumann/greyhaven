@@ -166,6 +166,19 @@ h1 {
   margin: 9px 0 14px;
   color: #e6c982;
 }
+.field-notebook h3 {
+  margin: 0;
+}
+.field-notebook .investigation-complete {
+  color: #e6c982;
+  font-weight: 700;
+}
+.field-notebook ul {
+  padding-inline-start: 16px;
+}
+.field-notebook li p {
+  margin: 2px 0 10px;
+}
 .report {
   font-size: 14px;
   line-height: 1.6;
@@ -233,7 +246,19 @@ footer {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+  .field-notebook {
+    grid-column: 1 / -1;
+  }
   .rule {
     display: none;
+  }
+}
+@media (max-width: 420px) {
+  .dialogue-box {
+    padding: 8px 9px;
+    font-size: 11px;
+  }
+  .dialogue-box p {
+    line-height: 1.4;
   }
 }

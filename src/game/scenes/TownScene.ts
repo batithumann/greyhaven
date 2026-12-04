@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { Dialogue, TicketOfficeView, TownSnapshot } from "../../app/App";
 import { findFacingTarget, type Facing } from "../../domain/interaction";
 import { inventoryToList } from "../../domain/inventory";
+import { followUps, type FollowUpId } from "../../domain/mystery";
 import {
   boardingWindow,
   issueTicket,
@@ -24,6 +25,9 @@ type Interactable = {
   id?: string;
   label: string;
   text?: string;
+  clueId?: TownLayout["boards"][number]["clueId"];
+  lockedText?: string;
+  followUpId?: FollowUpId;
   routeId?: string;
   gameObject?: Phaser.GameObjects.GameObject;
 };
@@ -127,10 +131,10 @@ export class TownScene extends Phaser.Scene {
     this.cameras.main.setZoom(1);
 
     for (const person of this.town.people) {
-      this.addPerson(person.x, person.y, person.name, person.text);
+      this.addPerson(person);
     }
     for (const board of this.town.boards) {
-      this.addBoard(board.x, board.y, board.text);
+      this.addBoard(board);
     }
     for (const timetable of this.town.timetables) {
       this.addTimeTable(timetable.x, timetable.y, timetable.routeId);
@@ -196,8 +200,15 @@ export class TownScene extends Phaser.Scene {
       return;
     }
     if (this.dialogue !== null) {
-      if (pressedInteract) {
+      if (this.dialogue.kind === "follow-up" && pressedCancel) {
         this.dialogue = null;
+        this.publish();
+      } else if (pressedInteract) {
+        const answer = this.dialogue.kind === "follow-up" && this.session.askFollowUp(this.dialogue.id)
+          ? followUps[this.dialogue.id].answer
+          : null;
+        this.dialogue = answer ? { kind: "text", text: answer } : null;
+        if (answer) this.message = answer;
         this.publish();
       }
       return;
@@ -365,7 +376,7 @@ export class TownScene extends Phaser.Scene {
     this.obstacles.add(this.add.zone(x, y, width, height));
   }
 
-  private addPerson(x: number, y: number, label: string, text: string) {
+  private addPerson({ x, y, name, text, followUpId }: TownLayout["people"][number]) {
     this.add.rectangle(x, y - 5, 8, 7, COLORS.skin).setDepth(6);
 
     this.add.rectangle(x, y + 3, 10, 9, COLORS.roofDark).setDepth(6);
@@ -380,16 +391,25 @@ export class TownScene extends Phaser.Scene {
       y,
       radius: 25,
       kind: "npc",
-      label,
+      label: name,
       text,
+      followUpId,
     });
   }
 
-  private addBoard(x: number, y: number, text: string) {
-    this.add.rectangle(x, y, 18, 16, COLORS.wood).setDepth(5);
+  private addBoard({ x, y, text, clueId, marker, lockedText }: TownLayout["boards"][number]) {
+    const width = marker ? Math.max(30, marker.length * 5 + 6) : 18;
+    this.add.rectangle(x, y, width, 16, COLORS.wood).setDepth(5);
 
-    this.add.rectangle(x, y - 2, 14, 10, COLORS.paper).setDepth(6);
-    this.addObstacle(x, y, 18, 16);
+    this.add.rectangle(x, y - 2, width - 4, 10, COLORS.paper).setDepth(6);
+    if (marker) {
+      this.add.text(x, y - 2, marker, {
+        fontFamily: "monospace",
+        fontSize: "7px",
+        color: "#344b42",
+      }).setOrigin(0.5).setDepth(7);
+    }
+    this.addObstacle(x, y, width, 16);
 
     this.interactables.push({
       x,
@@ -398,6 +418,8 @@ export class TownScene extends Phaser.Scene {
       kind: "board",
       label: "noticeboard",
       text,
+      clueId,
+      lockedText,
     });
   }
 
@@ -509,13 +531,24 @@ export class TownScene extends Phaser.Scene {
     }
 
     switch (target.kind) {
-      case "npc":
-        this.dialogue = { kind: "text", text: target.text ?? "" };
+      case "npc": {
+        const { followUpId } = target;
+        if (followUpId && this.session.canAsk(followUpId)) {
+          this.dialogue = { kind: "follow-up", id: followUpId };
+        } else {
+          const followUp = followUpId && followUps[followUpId];
+          const text = followUp && this.session.hasClue(followUp.testimony) ? followUp.answer : target.text;
+          this.dialogue = { kind: "text", text: text ?? "" };
+        }
         break;
+      }
 
-      case "board":
-        this.dialogue = { kind: "text", text: target.text ?? "" };
+      case "board": {
+        const canRead = !target.clueId || this.session.recordClue(target.clueId);
+        const text = canRead ? target.text : target.lockedText;
+        this.dialogue = { kind: "text", text: text ?? "" };
         break;
+      }
 
       case "timetable":
         this.dialogue = { kind: "timetable", routeId: target.routeId ?? "" };
@@ -577,6 +610,7 @@ export class TownScene extends Phaser.Scene {
       message: this.message,
       dialogue: this.dialogue,
       ticketOffice: this.ticketOffice,
+      notebook: this.session.notebook,
       inventory: inventoryToList(this.session.inventory, ITEM_LABELS),
       placeName: this.town.name,
       placeEyebrow: this.town.eyebrow,

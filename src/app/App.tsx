@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
+import { canAskFollowUp, clues, followUps, type ClueId, type FollowUpId } from '../domain/mystery';
 import { boardingWindow, routeById } from '../domain/railway';
 import { formatClock } from '../domain/worldClock';
 
 export type Dialogue =
   | { kind: 'text'; text: string }
-  | { kind: 'timetable'; routeId: string };
+  | { kind: 'timetable'; routeId: string }
+  | { kind: 'follow-up'; id: FollowUpId };
 export type TicketOfficeView = {
   selectedIndex: number;
   receipt: string;
@@ -16,6 +18,7 @@ export type TownSnapshot = {
   message: string;
   dialogue: Dialogue | null;
   ticketOffice: TicketOfficeView | null;
+  notebook: readonly ClueId[];
   placeName: string;
   placeEyebrow: string;
   leadTitle: string;
@@ -28,6 +31,7 @@ export default function App() {
     message: 'Welcome to Greyhaven. Explore the town.',
     dialogue: null,
     ticketOffice: null,
+    notebook: [],
     worldMinute: null,
     placeName: 'Greyhaven',
     placeEyebrow: 'FIELD OFFICE · NORTH DISTRICT',
@@ -36,6 +40,9 @@ export default function App() {
 
   const handleSnapshot = useCallback((next: GameSnapshot) => setSnapshot(next), []);
   const { ticketOffice } = snapshot;
+  const discovered = new Set(snapshot.notebook);
+  const nextFollowUp = Object.values(followUps).find(followUp => canAskFollowUp(followUp, discovered));
+  const investigationComplete = discovered.has('inspection-report');
   const timetableRoute = snapshot.dialogue?.kind === 'timetable'
     ? routeById(snapshot.dialogue.routeId)
     : null;
@@ -90,7 +97,12 @@ export default function App() {
                   </p>
                 )}
                 {snapshot.dialogue.kind === 'text' && <p>{snapshot.dialogue.text}</p>}
-                <span><kbd>E</kbd> Close</span>
+                {snapshot.dialogue.kind === 'follow-up' ? (
+                  <>
+                    <p>{followUps[snapshot.dialogue.id].question}</p>
+                    <span><kbd>E</kbd> Ask <kbd>Esc</kbd> Close</span>
+                  </>
+                ) : <span><kbd>E</kbd> Close</span>}
               </div>
             )}
           </div>
@@ -104,6 +116,27 @@ export default function App() {
           {snapshot.inventory.length === 0
             ? <p className="muted">Nothing collected yet.</p>
             : <ul>{snapshot.inventory.map((item, i) => <li key={`${item}-${i}`}>{item}</li>)}</ul>}
+          <div className="rule" />
+          <section className="field-notebook" aria-labelledby="field-notebook-title">
+            <h3 className="eyebrow" id="field-notebook-title">FIELD NOTEBOOK</h3>
+            {investigationComplete && <p className="investigation-complete" role="status">Investigation complete</p>}
+            {snapshot.notebook.length === 0 ? (
+              <p className="muted">No clues recorded yet.</p>
+            ) : (
+              <ul>
+                {snapshot.notebook.map(id => (
+                  <li key={id}>
+                    <strong>{clues[id].title}</strong>
+                    <p>{clues[id].note}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {nextFollowUp && <p>{nextFollowUp.hint}</p>}
+            {discovered.has('mara-testimony') && !investigationComplete && (
+              <p>Check the RUN LOG outside Greyhaven Depot.</p>
+            )}
+          </section>
           <div className="rule" />
           <span className="eyebrow">CONTROLS</span>
           <p><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd><br/>Move around town</p>

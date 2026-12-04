@@ -1,5 +1,13 @@
 import { addItem, type Inventory } from "../domain/inventory";
 import {
+  boardCluePrerequisites,
+  canAskFollowUp,
+  followUps,
+  type BoardClueId,
+  type ClueId,
+  type FollowUpId,
+} from "../domain/mystery";
+import {
   arrivalMinute,
   checkBoarding,
   useTicket,
@@ -20,6 +28,32 @@ export class GameSession {
   townId = "greyhaven";
   private currentTrip: Trip | null = null;
   private collectedItems = new Map<string, Set<string>>();
+  private discoveredClues = new Set<ClueId>();
+
+  get notebook(): readonly ClueId[] {
+    return [...this.discoveredClues];
+  }
+
+  canAsk(id: FollowUpId): boolean {
+    return canAskFollowUp(followUps[id], this.discoveredClues);
+  }
+
+  hasClue(id: ClueId): boolean {
+    return this.discoveredClues.has(id);
+  }
+
+  recordClue(id: BoardClueId): boolean {
+    const prerequisite = boardCluePrerequisites[id];
+    if (prerequisite && !this.hasClue(prerequisite)) return false;
+    this.discoveredClues.add(id);
+    return true;
+  }
+
+  askFollowUp(id: FollowUpId): boolean {
+    if (!this.canAsk(id)) return false;
+    this.discoveredClues.add(followUps[id].testimony);
+    return true;
+  }
 
   get trip(): Readonly<Trip> | null {
     return this.currentTrip;

@@ -95,6 +95,7 @@ export class JourneyScene extends Phaser.Scene {
       message,
       dialogue: null,
       ticketOffice: null,
+      notebook: this.session.notebook,
       inventory: inventoryToList(this.session.inventory, ITEM_LABELS),
       placeName: trip ? `To ${trip.route.destination}` : "Railway",
       placeEyebrow: trip ? `${trip.route.origin.toUpperCase()} LINE` : "RAILWAY",
