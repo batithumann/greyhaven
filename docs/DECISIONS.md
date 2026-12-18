@@ -45,7 +45,7 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 
 **Why:** This matches the intended visual language and makes player intention more important than automatic nearest-object selection.
 
-**Implication:** Existing proximity-based interaction is transitional code, not the target behavior.
+**Implementation:** The player keeps their last facing when they stop. NPCs, boards, and collectibles block movement, so the player approaches them before interacting. Picking up a collectible clears the space it occupied. Dialogue pauses movement until the next E press.
 
 ## D-005 — Compact, meaningful, handcrafted towns
 
@@ -57,6 +57,8 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 
 **Implication:** Handcraft the first three or four towns. Procedural generation is postponed.
 
+**First branch:** Eastwick is a compact signal town linked to Northbridge. Northbridge offers services to both Greyhaven and Eastwick. The station log points the player to Eastwick's signal keeper.
+
 ## D-006 — Mystery with an initial lead
 
 **Status:** Confirmed
@@ -66,6 +68,12 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 **Why:** The player should not be told everything, but also should not be left without a starting point.
 
 **Implication:** Use short NPC conversations, notices, documents, and clues across towns. Avoid complex dialogue trees initially.
+
+**First deduction:** The notebook records both logs in either order. Reading both makes a follow-up available with Iona. Her answer confirms a deliberate signal and points to the key register at Greyhaven Depot. The sender's motive remains open.
+
+**Depot lead:** The player can inspect the register on any visit. Iona's testimony gives them enough context to look up Eastwick's spare key. The checkout is signed “Night Relief,” although the duty roster lists no such shift that night.
+
+**First payoff:** The depot entry unlocks a follow-up with Mara. She recognizes “Night Relief” as the old yard crew's sign-off and saw it on a withdrawn inspection coach leaving Greyhaven. This lets the player find the corresponding depot report. The line inspector confirms she signaled by hand during an unscheduled washout inspection. Reading the report marks the investigation complete without ending free roam.
 
 ## D-007 — Simple stationary NPCs
 
@@ -85,6 +93,8 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 
 **Why:** The first prototype should test railway travel, not money or economy balancing.
 
+**Prototype ticket office:** The ticket office occupies the former post office. Walking into its front door opens a counter screen over the loaded town. Arrow keys or W/S select a destination, E confirms, and Escape returns the player to the street. The clock and inventory carry through the visit. The inventory holds one ticket per route, independent of the next departure time.
+
 **Deferred:** Whether tickets ever cost money, are earned, or can be found.
 
 ## D-009 — Fixed train timetables
@@ -96,6 +106,10 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 **Why:** Waiting for a train is part of the identity of *Agent USA* and can later create tension when towns become dangerous.
 
 **Implication:** Schedule calculations must be independent of Phaser scenes and repeat predictably.
+
+**Prototype timetable:** Eastbound trains depart on the hour and westbound trains on the half hour. The board refreshes while open and shows the following service as soon as the clock reaches the posted departure time.
+
+**Prototype boarding:** The Northbridge train arrives ten game minutes before the hour, giving players 12.5 real seconds to board. Touching the train with a route ticket boards it and hides the player while the town remains visible. The ticket is used and the journey begins at the scheduled departure.
 
 ## D-010 — Open railway network
 
@@ -133,6 +147,8 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 
 **Implementation note:** A particular route may eventually have its own offset or schedule. Hourly service is the initial baseline, not a promise that every route departs simultaneously.
 
+**Prototype defaults:** A session starts at Day 1, 08:00. The clock runs while dialogue is open so reading and walking use the same simulation. Revisit that behavior when the boarding window is playable.
+
 ## D-013 — Train journeys advance world time
 
 **Status:** Confirmed principle; provisional duration
@@ -140,6 +156,10 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 **Decision:** A train trip advances the shared clock by the journey's in-world duration, even though the visual animation is much shorter.
 
 **Initial assumption:** Approximately **one game hour between neighboring towns**, represented by a **5–8 second** animation. These numbers are playtestable defaults, not fixed requirements.
+
+**Prototype travel:** The shared session holds the clock at the scheduled departure during the roughly 6.5-second countryside animation. On arrival it adds 20 game minutes and places the player by the destination station. Pickups stay collected between visits.
+
+**Single-track timetable:** Eastbound trains depart at :00 and westbound trains at :30. Each destination still has an hourly service. A train uses its section for the ten-minute approach and boarding window plus the twenty-minute journey. The section is clear as the opposing train starts its approach, and each station has one active platform at a time.
 
 **Why:** World geography and schedules should remain meaningful without making the player sit through lengthy travel animations.
 
@@ -154,6 +174,8 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 **Excludes:** Infection, enemies, combat, stealth, economy, procedural generation, and complex NPC behavior.
 
 **Why:** A complete, small gameplay loop is more valuable than many unfinished systems.
+
+**Later expansion:** The Drowned Star case adds Brackwater and Black Reef, cultists and shades, and collectible ward stones. One ward banishes an enemy and two seal the altar after the player finds the tide manifest. Enemy contact returns the player to the station with their progress. The north-edge railway animates each train's approach during the first game minute of the boarding window.
 
 ## D-015 — Separation of rules and presentation
 
@@ -194,7 +216,7 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 - What specific event or clue starts the mystery?
 - What should the first two towns be called, and what makes each distinctive?
 - How long does a train remain at the platform, and how exactly does boarding work?
-- Does time pause during dialogue, menus, or train animations?
+- Should the clock pause during dialogue, future menus, or train animations?
 - How should train arrival and departure be shown in the world?
 - How are tickets consumed, retained, or replaced?
 - What is the best way to show a route map and discovered clues?

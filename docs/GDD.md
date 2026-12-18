@@ -37,7 +37,7 @@ Greyhaven takes place in a fictional country with interconnected towns, railway 
 
 The world has a broadly 1990s-inspired identity, although the exact historical and technological setting remains open.
 
-The atmosphere should feel mysterious and occasionally unsettling, without making every location overtly dangerous.
+The atmosphere follows Lovecraftian cosmic horror. A cult called the Order of the Drowned Star uses the rail network to move ritual supplies and attempts to summon Cthulhu at Black Reef. The first towns establish unease, while Brackwater and Black Reef introduce enemies.
 
 ### Narrative approach
 
@@ -51,6 +51,10 @@ The larger mystery unfolds gradually through:
 - Connections between seemingly unrelated events.
 
 The initial version will not require a complete narrative campaign. A small, coherent mystery spanning several towns is sufficient.
+
+The field notebook records important discoveries. The Northbridge station log and Eastwick maintenance log unlock Iona's follow-up. Her answer points to the key register at Greyhaven Depot. Mara identifies the inspection coach, which lets the player find the report on the crate bound for Brackwater. The tide manifest exposes the cult's plan and identifies the Black Reef altar. Sealing it stops the summoning and leaves the railway open for exploration.
+
+Ward stones connect exploration, defense, and the ending. Facing an enemy and pressing E spends one stone to banish it. Touching an enemy drives the player back to the station with their discoveries and items. After identifying the ritual site from the manifest, the player spends two ward stones at the altar to stop the summons.
 
 ---
 
@@ -147,7 +151,7 @@ Gradual route unlocking remains a possible future design choice, but the first v
 
 **Confirmed:** Tickets are initially free.
 
-The player visits a ticket office and selects an available destination, similar to Agent USA.
+The player walks through the ticket office doorway to open a dedicated counter screen. They select an available destination, confirm to collect a ticket, and return to the street when they leave.
 
 The system should support future ticket prices or other requirements without implementing them now.
 
@@ -155,7 +159,7 @@ The system should support future ticket prices or other requirements without imp
 
 **Confirmed:** Trains follow fixed schedules.
 
-Trains arrive and depart at specific times according to the game-world clock.
+Trains arrive and depart at specific times according to the game-world clock. Initial services depart every in-game hour.
 
 Players must plan around departures and may need to wait at stations.
 
@@ -167,13 +171,13 @@ This waiting period is an intentional gameplay mechanic. Later, dangerous towns 
 
 The player must obtain a ticket and board the appropriate train while it is at the station.
 
-The precise boarding interaction, train dwell time and handling of missed departures remain to be designed.
+Tracks run along the north edge of every town. Eastbound trains leave on the hour and westbound trains leave on the half hour. Each train starts its approach ten game minutes before departure and takes twenty game minutes to reach the next town. This clears each single-track segment before the opposite train approaches and gives each station one active platform at a time. A player with the route ticket boards by walking into the stopped train. The town remains visible and the player sprite disappears until the scheduled departure. From town, players see a departing train pull away along the tracks.
 
 ### 6.5 Train journeys
 
 **Confirmed:** Visible, animated journeys.
 
-After boarding, the player sees a short pixel-art sequence showing the train travelling through the world.
+At departure, the player sees a short pixel-art sequence showing the train travelling through the world.
 
 The journey ends with arrival at the destination station.
 
@@ -189,7 +193,7 @@ Schedules and train states should be represented independently of their visual a
 
 This separation will allow future systems, such as town events and infection progression, to depend on the same simulation.
 
-The exact duration of a game day and the relationship between real time and game time are undecided.
+A 24-hour game day lasts 30 real-world minutes during active play. One game hour elapses every 75 real seconds. Train journeys advance the shared clock by their in-world duration.
 
 ---
 
@@ -232,11 +236,12 @@ Create a small but functional interconnected world where the player can travel b
 
 **Expansion of the first playable version:**
 
-- Three or four meaningful towns.
+- Five towns on the route from Greyhaven to Black Reef.
 - A small railway network with multiple destination choices.
 - Distinctive NPCs and clues in each town.
 - A simple mystery connecting the locations.
 - Basic tracking of discovered information.
+- Collectible ward stones, cultist and shade encounters, and a ritual the player can stop.
 
 ### Success criteria
 
@@ -300,7 +305,6 @@ The following ideas remain part of Greyhaven's longer-term vision but are **not 
 
 - Infection spreading between towns.
 - Increasing danger in affected locations.
-- Enemies reacting to the player.
 - Surviving while waiting for trains.
 - Escaping dangerous towns under time pressure.
 
@@ -329,9 +333,7 @@ The following decisions can be made as development progresses:
 
 - What motivates the player to begin investigating?
 - What is the central mystery?
-- What is the game's time scale?
 - How long should players typically wait for a train?
-- How frequently should trains run?
 - How does the player recognize the correct train?
 - How should the railway network be displayed?
 - How should discovered information be recorded?
