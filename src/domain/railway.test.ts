@@ -1,10 +1,35 @@
-import { arrivalMinute, boardingWindow, checkBoarding, greyhavenToNorthbridge, issueTicket, nextDepartureMinute, ticketItemId, useTicket } from './railway';
+import {
+  arrivalMinute, boardingWindow, checkBoarding, greyhavenToNorthbridge, issueTicket,
+  nextDepartureMinute, northbridgeToEastwick, northbridgeToGreyhaven, railwayRoutes,
+  routesFrom, ticketItemId, trainApproachProgress, trainDepartureProgress, useTicket,
+} from './railway';
 import { worldTimeAt } from './worldClock';
 
 describe('the Greyhaven–Northbridge timetable', () => {
   it('shows the next hourly departure', () => {
     expect(nextDepartureMinute(greyhavenToNorthbridge, 8 * 60 + 42)).toBe(9 * 60);
   });
+
+  it('moves into the platform during the first minute of the boarding window', () => {
+    const route = greyhavenToNorthbridge;
+    expect(trainApproachProgress(route, 8 * 60 + 49.9)).toBeNull();
+    expect(trainApproachProgress(route, 8 * 60 + 50)).toBe(0);
+    expect(trainApproachProgress(route, 8 * 60 + 50.5)).toBe(0.5);
+    expect(trainApproachProgress(route, 8 * 60 + 51)).toBe(1);
+    expect(trainApproachProgress(route, 9 * 60)).toBeNull();
+  });
+
+  it.each([greyhavenToNorthbridge, northbridgeToGreyhaven])(
+    '$id moves off the platform for one minute after boarding closes',
+    route => {
+      const departure = nextDepartureMinute(route, 8 * 60);
+      expect(trainDepartureProgress(route, departure - 0.5)).toBeNull();
+      expect(trainApproachProgress(route, departure)).toBeNull();
+      expect(trainDepartureProgress(route, departure)).toBe(0);
+      expect(trainDepartureProgress(route, departure + 0.5)).toBe(0.5);
+      expect(trainDepartureProgress(route, departure + 1)).toBeNull();
+    },
+  );
 
   it('moves to the following service at the posted departure minute', () => {
     expect(nextDepartureMinute(greyhavenToNorthbridge, 8 * 60 + 59)).toBe(9 * 60);
@@ -61,8 +86,42 @@ describe('ticket issuance', () => {
   });
 });
 
-describe('travel', () => {
-  it('arrives one game hour after the scheduled departure', () => {
-    expect(arrivalMinute(greyhavenToNorthbridge, 9 * 60)).toBe(10 * 60);
+describe('single-track timetable', () => {
+  it('staggers Northbridge arrivals and keeps westbound departures hourly across midnight', () => {
+    expect(boardingWindow(northbridgeToGreyhaven, 8 * 60 + 20).isOpen).toBe(true);
+    expect(boardingWindow(northbridgeToEastwick, 8 * 60 + 20).isOpen).toBe(false);
+    expect(boardingWindow(northbridgeToGreyhaven, 8 * 60 + 50).isOpen).toBe(false);
+    expect(boardingWindow(northbridgeToEastwick, 8 * 60 + 50).isOpen).toBe(true);
+    expect(worldTimeAt(nextDepartureMinute(northbridgeToGreyhaven, 23 * 60 + 30)))
+      .toEqual({ day: 2, hour: 0, minute: 30 });
+  });
+
+  it('shows at most one train per station, including departures', () => {
+    const origins = new Set(railwayRoutes.map(route => route.originTownId));
+    for (const origin of origins) {
+      const routes = routesFrom(origin);
+      const trainCounts = Array.from({ length: 60 }, (_, minute) =>
+        routes.filter(route =>
+          boardingWindow(route, minute).isOpen || trainDepartureProgress(route, minute) !== null,
+        ).length,
+      );
+      expect(Math.max(...trainCounts)).toBe(1);
+    }
+  });
+
+  it.each(railwayRoutes)('$id clears its track before the opposing approach', route => {
+    const departure = nextDepartureMinute(route, 8 * 60);
+    const opposite = railwayRoutes.find(candidate =>
+      candidate.originTownId === route.destinationTownId &&
+      candidate.destinationTownId === route.originTownId,
+    )!;
+    const nextOppositeDeparture = nextDepartureMinute(opposite, departure);
+    expect(arrivalMinute(route, departure)).toBeLessThanOrEqual(
+      nextOppositeDeparture - opposite.boardingMinutes,
+    );
+  });
+
+  it('arrives twenty game minutes after the scheduled departure', () => {
+    expect(arrivalMinute(greyhavenToNorthbridge, 9 * 60)).toBe(9 * 60 + 20);
   });
 });

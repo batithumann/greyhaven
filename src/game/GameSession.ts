@@ -1,4 +1,4 @@
-import { addItem, type Inventory } from "../domain/inventory";
+import { addItem, removeItem, type Inventory } from "../domain/inventory";
 import {
   boardCluePrerequisites,
   canAskFollowUp,
@@ -29,6 +29,7 @@ export class GameSession {
   private currentTrip: Trip | null = null;
   private collectedItems = new Map<string, Set<string>>();
   private discoveredClues = new Set<ClueId>();
+  private banishedEnemies = new Set<string>();
 
   get notebook(): readonly ClueId[] {
     return [...this.discoveredClues];
@@ -40,6 +41,27 @@ export class GameSession {
 
   hasClue(id: ClueId): boolean {
     return this.discoveredClues.has(id);
+  }
+
+  hasBanishedEnemy(id: string): boolean {
+    return this.banishedEnemies.has(id);
+  }
+
+  banishEnemy(id: string): boolean {
+    if (this.hasBanishedEnemy(id) || !this.inventory.ward) return false;
+    this.inventory = removeItem(this.inventory, "ward");
+    this.banishedEnemies.add(id);
+    return true;
+  }
+
+  sealRitual(): "sealed" | "already-sealed" | "need-clue" | "need-wards" {
+    if (this.hasClue("ritual-sealed")) return "already-sealed";
+    if (!this.hasClue("tide-manifest")) return "need-clue";
+    if ((this.inventory.ward ?? 0) < 2) return "need-wards";
+
+    this.inventory = removeItem(removeItem(this.inventory, "ward"), "ward");
+    this.discoveredClues.add("ritual-sealed");
+    return "sealed";
   }
 
   recordClue(id: BoardClueId): boolean {
@@ -63,11 +85,11 @@ export class GameSession {
     return this.collectedItems.get(this.townId)?.has(itemId) ?? false;
   }
 
-  collectItem(itemId: string): boolean {
-    if (this.hasCollectedItem(itemId)) return false;
+  collectItem(itemId: string, pickupId = itemId): boolean {
+    if (this.hasCollectedItem(pickupId)) return false;
 
     const collectedHere = this.collectedItems.get(this.townId) ?? new Set<string>();
-    collectedHere.add(itemId);
+    collectedHere.add(pickupId);
     this.collectedItems.set(this.townId, collectedHere);
     this.inventory = addItem(this.inventory, itemId);
     return true;

@@ -22,7 +22,11 @@ export class WorldClock {
   }
 
   get totalMinutes(): number {
-    return Math.floor(this.elapsedGameMs / GAME_MS_PER_MINUTE);
+    return Math.floor(this.preciseMinutes);
+  }
+
+  get preciseMinutes(): number {
+    return this.elapsedGameMs / GAME_MS_PER_MINUTE;
   }
 
   advanceRealTime(elapsedMs: number): void {

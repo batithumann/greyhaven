@@ -21,7 +21,15 @@ export const clues = {
   },
   "inspection-report": {
     title: "Eastwick inspection report",
-    note: "Line inspector Elsie Venn used the old Night Relief sign-off to run a coach to Eastwick after a washout report. She signaled with a hand lamp and closed the bridge before the first passenger service.",
+    note: "Elsie Venn closed the bridge after an emergency inspection. She found a salt-stained crate marked for Brackwater's tide office.",
+  },
+  "tide-manifest": {
+    title: "Brackwater tide manifest",
+    note: "The Order of the Drowned Star moved the crate to the altar on Black Reef. Their manifest calls for the waking of Cthulhu.",
+  },
+  "ritual-sealed": {
+    title: "The Black Reef seal",
+    note: "Two ward stones sealed the altar. Cthulhu's summons failed.",
   },
 };
 
@@ -52,11 +60,12 @@ export const followUps = {
 
 export type FollowUpId = keyof typeof followUps;
 type FollowUp = (typeof followUps)[FollowUpId];
-export type BoardClueId = Exclude<ClueId, FollowUp["testimony"]>;
+export type BoardClueId = Exclude<ClueId, FollowUp["testimony"] | "ritual-sealed">;
 
 export const boardCluePrerequisites: Partial<Record<BoardClueId, ClueId>> = {
   "depot-key-register": "iona-testimony",
   "inspection-report": "mara-testimony",
+  "tide-manifest": "inspection-report",
 };
 
 export function canAskFollowUp(followUp: FollowUp, discovered: ReadonlySet<ClueId>): boolean {

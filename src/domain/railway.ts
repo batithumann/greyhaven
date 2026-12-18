@@ -6,53 +6,88 @@ export type RailwayRoute = {
   destination: string;
   originTownId: string;
   destinationTownId: string;
+  direction: 'east' | 'west';
   intervalMinutes: number;
+  departureOffsetMinutes: number;
   boardingMinutes: number;
   travelMinutes: number;
 };
 
+const eastboundSchedule = {
+  direction: 'east',
+  intervalMinutes: 60,
+  departureOffsetMinutes: 0,
+  boardingMinutes: 10,
+  travelMinutes: 20,
+} as const;
+
+const westboundSchedule = { ...eastboundSchedule, direction: 'west', departureOffsetMinutes: 30 } as const;
+const TRAIN_MOVEMENT_MINUTES = 1;
+
 export const greyhavenToNorthbridge: Readonly<RailwayRoute> = {
+  ...eastboundSchedule,
   id: 'greyhaven-northbridge',
   origin: 'Greyhaven',
   destination: 'Northbridge',
   originTownId: 'greyhaven',
   destinationTownId: 'northbridge',
-  intervalMinutes: 60,
-  boardingMinutes: 10,
-  travelMinutes: 60,
 };
 
 export const northbridgeToGreyhaven: Readonly<RailwayRoute> = {
+  ...westboundSchedule,
   id: 'northbridge-greyhaven',
   origin: 'Northbridge',
   destination: 'Greyhaven',
   originTownId: 'northbridge',
   destinationTownId: 'greyhaven',
-  intervalMinutes: 60,
-  boardingMinutes: 10,
-  travelMinutes: 60,
 };
 
 export const northbridgeToEastwick: Readonly<RailwayRoute> = {
+  ...eastboundSchedule,
   id: 'northbridge-eastwick',
   origin: 'Northbridge',
   destination: 'Eastwick',
   originTownId: 'northbridge',
   destinationTownId: 'eastwick',
-  intervalMinutes: 60,
-  boardingMinutes: 10,
-  travelMinutes: 60,
 };
 
 export const eastwickToNorthbridge: Readonly<RailwayRoute> = {
+  ...westboundSchedule,
   id: 'eastwick-northbridge',
   origin: 'Eastwick',
   destination: 'Northbridge',
   originTownId: 'eastwick',
   destinationTownId: 'northbridge',
-  intervalMinutes: 60,
-  boardingMinutes: 10,
-  travelMinutes: 60,
+};
+
+export const eastwickToBrackwater: Readonly<RailwayRoute> = {
+  ...eastboundSchedule,
+  id: 'eastwick-brackwater',
+  origin: 'Eastwick',
+  destination: 'Brackwater',
+  originTownId: 'eastwick',
+  destinationTownId: 'brackwater',
+};
+
+export const brackwaterToEastwick: Readonly<RailwayRoute> = {
+  ...westboundSchedule,
+  id: 'brackwater-eastwick',
+  origin: 'Brackwater', destination: 'Eastwick',
+  originTownId: 'brackwater', destinationTownId: 'eastwick',
+};
+
+export const brackwaterToBlackReef: Readonly<RailwayRoute> = {
+  ...eastboundSchedule,
+  id: 'brackwater-black-reef',
+  origin: 'Brackwater', destination: 'Black Reef',
+  originTownId: 'brackwater', destinationTownId: 'black-reef',
+};
+
+export const blackReefToBrackwater: Readonly<RailwayRoute> = {
+  ...westboundSchedule,
+  id: 'black-reef-brackwater',
+  origin: 'Black Reef', destination: 'Brackwater',
+  originTownId: 'black-reef', destinationTownId: 'brackwater',
 };
 
 export const railwayRoutes: readonly Readonly<RailwayRoute>[] = [
@@ -60,6 +95,10 @@ export const railwayRoutes: readonly Readonly<RailwayRoute>[] = [
   northbridgeToGreyhaven,
   northbridgeToEastwick,
   eastwickToNorthbridge,
+  eastwickToBrackwater,
+  brackwaterToEastwick,
+  brackwaterToBlackReef,
+  blackReefToBrackwater,
 ];
 
 export function routesFrom(originTownId: string): readonly Readonly<RailwayRoute>[] {
@@ -71,7 +110,9 @@ export function routeById(id: string): Readonly<RailwayRoute> | undefined {
 }
 
 export function nextDepartureMinute(route: RailwayRoute, currentMinute: number): number {
-  return (Math.floor(currentMinute / route.intervalMinutes) + 1) * route.intervalMinutes;
+  const { departureOffsetMinutes: offset, intervalMinutes: interval } = route;
+  const elapsedIntervals = Math.floor((currentMinute - offset) / interval);
+  return offset + (elapsedIntervals + 1) * interval;
 }
 
 export function ticketItemId(route: RailwayRoute): string {
@@ -95,6 +136,18 @@ export function boardingWindow(route: RailwayRoute, currentMinute: number) {
   const departure = nextDepartureMinute(route, currentMinute);
   const opensAt = departure - route.boardingMinutes;
   return { departure, opensAt, isOpen: currentMinute >= opensAt };
+}
+
+// The first game minute of the boarding window is the approach to the platform.
+export function trainApproachProgress(route: RailwayRoute, preciseMinute: number): number | null {
+  const window = boardingWindow(route, preciseMinute);
+  return window.isOpen ? Math.min(1, (preciseMinute - window.opensAt) / TRAIN_MOVEMENT_MINUTES) : null;
+}
+
+export function trainDepartureProgress(route: RailwayRoute, preciseMinute: number): number | null {
+  const lastDeparture = nextDepartureMinute(route, preciseMinute) - route.intervalMinutes;
+  const elapsed = preciseMinute - lastDeparture;
+  return elapsed < TRAIN_MOVEMENT_MINUTES ? elapsed / TRAIN_MOVEMENT_MINUTES : null;
 }
 
 export type BoardingResult =

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import PhaserGame from '../game/PhaserGame';
 import { canAskFollowUp, clues, followUps, type ClueId, type FollowUpId } from '../domain/mystery';
-import { boardingWindow, routeById } from '../domain/railway';
+import { boardingWindow, routeById, trainApproachProgress } from '../domain/railway';
 import { formatClock } from '../domain/worldClock';
 
 export type Dialogue =
@@ -42,13 +42,15 @@ export default function App() {
   const { ticketOffice } = snapshot;
   const discovered = new Set(snapshot.notebook);
   const nextFollowUp = Object.values(followUps).find(followUp => canAskFollowUp(followUp, discovered));
-  const investigationComplete = discovered.has('inspection-report');
+  const investigationComplete = discovered.has('ritual-sealed');
   const timetableRoute = snapshot.dialogue?.kind === 'timetable'
     ? routeById(snapshot.dialogue.routeId)
     : null;
   const boarding = timetableRoute && snapshot.worldMinute !== null
     ? boardingWindow(timetableRoute, snapshot.worldMinute)
     : null;
+  const trainStopped = timetableRoute && snapshot.worldMinute !== null &&
+    trainApproachProgress(timetableRoute, snapshot.worldMinute) === 1;
 
   return (
     <main className="app-shell">
@@ -92,7 +94,9 @@ export default function App() {
                     {formatClock(boarding.departure)}
                     <br />
                     {boarding.isOpen
-                      ? 'Boarding now. Walk up to the train with your ticket.'
+                      ? trainStopped
+                        ? 'Boarding now. Walk up to the train with your ticket.'
+                        : 'Train arriving. Board once it stops.'
                       : `Boarding opens ${formatClock(boarding.opensAt)}.`}
                   </p>
                 )}
@@ -119,7 +123,7 @@ export default function App() {
           <div className="rule" />
           <section className="field-notebook" aria-labelledby="field-notebook-title">
             <h3 className="eyebrow" id="field-notebook-title">FIELD NOTEBOOK</h3>
-            {investigationComplete && <p className="investigation-complete" role="status">Investigation complete</p>}
+            {investigationComplete && <p className="investigation-complete" role="status">Summoning stopped</p>}
             {snapshot.notebook.length === 0 ? (
               <p className="muted">No clues recorded yet.</p>
             ) : (
@@ -133,14 +137,20 @@ export default function App() {
               </ul>
             )}
             {nextFollowUp && <p>{nextFollowUp.hint}</p>}
-            {discovered.has('mara-testimony') && !investigationComplete && (
+            {discovered.has('mara-testimony') && !discovered.has('inspection-report') && (
               <p>Check the RUN LOG outside Greyhaven Depot.</p>
+            )}
+            {discovered.has('inspection-report') && !discovered.has('tide-manifest') && (
+              <p>Travel through Northbridge and Eastwick to Brackwater. Check the tide office.</p>
+            )}
+            {discovered.has('tide-manifest') && !investigationComplete && (
+              <p>Take the Black Reef train. Keep two ward stones to seal the altar.</p>
             )}
           </section>
           <div className="rule" />
           <span className="eyebrow">CONTROLS</span>
           <p><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd><br/>Move around town</p>
-          <p><kbd>E</kbd><br/>Face someone or something to interact</p>
+          <p><kbd>E</kbd><br/>Interact with what you face. Use a ward stone on an enemy you face.</p>
           <p className="muted small">A small prototype. Placeholder art is intentional.</p>
         </aside>
       </section>

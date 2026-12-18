@@ -1,5 +1,6 @@
 import {
   eastwickToNorthbridge,
+  eastwickToBrackwater,
   greyhavenToNorthbridge,
   issueTicket,
   northbridgeToEastwick,
@@ -61,6 +62,36 @@ describe("field notebook", () => {
   });
 });
 
+describe("stopping the summons", () => {
+  it("requires the ritual location and reserves two stones for the altar", () => {
+    const session = new GameSession();
+    expect(session.recordClue("tide-manifest")).toBe(false);
+    expect(session.banishEnemy("quay-cultist")).toBe(false);
+    expect(session.collectItem("ward", "first")).toBe(true);
+    expect(session.collectItem("ward", "second")).toBe(true);
+    expect(session.collectItem("ward", "second")).toBe(false);
+    expect(session.sealRitual()).toBe("need-clue");
+    expect(session.banishEnemy("quay-cultist")).toBe(true);
+    expect(session.banishEnemy("quay-cultist")).toBe(false);
+    expect(session.hasBanishedEnemy("quay-cultist")).toBe(true);
+    expect(session.inventory.ward).toBe(1);
+
+    session.recordClue("northbridge-station-log");
+    session.recordClue("eastwick-maintenance-log");
+    session.askFollowUp("signal");
+    session.recordClue("depot-key-register");
+    session.askFollowUp("night-relief");
+    session.recordClue("inspection-report");
+    expect(session.recordClue("tide-manifest")).toBe(true);
+    expect(session.sealRitual()).toBe("need-wards");
+    expect(session.collectItem("ward", "third")).toBe(true);
+    expect(session.sealRitual()).toBe("sealed");
+    expect(session.sealRitual()).toBe("already-sealed");
+    expect(session.inventory.ward).toBeUndefined();
+    expect(session.notebook.at(-1)).toBe("ritual-sealed");
+  });
+});
+
 describe("GameSession journey", () => {
   it("waits for the scheduled departure, consumes one ticket, and arrives across midnight", () => {
     const session = new GameSession();
@@ -116,16 +147,17 @@ describe("GameSession journey", () => {
     expect(routesFrom(session.townId)).toEqual([northbridgeToGreyhaven, northbridgeToEastwick]);
     session.recordClue("northbridge-station-log");
     expect(session.hasCollectedItem("notes")).toBe(false);
-    session.clock.setTotalMinutes(10 * 60 + 59);
+    expect(session.clock.totalMinutes).toBe(9 * 60 + 20);
+    session.clock.setTotalMinutes(9 * 60 + 29);
     expect(session.board(northbridgeToGreyhaven)).toEqual({ kind: "ticket-required" });
     session.inventory = issueTicket(session.inventory, northbridgeToGreyhaven);
-    expect(session.board(northbridgeToGreyhaven)).toEqual({ kind: "confirmed", departure: 11 * 60 });
+    expect(session.board(northbridgeToGreyhaven)).toEqual({ kind: "confirmed", departure: 9 * 60 + 30 });
     session.advanceRealTime(1_250);
     expect(session.depart()).toBe(true);
     expect(session.arrive()).toBe(true);
 
     expect(session.townId).toBe("greyhaven");
-    expect(session.clock.totalMinutes).toBe(12 * 60);
+    expect(session.clock.totalMinutes).toBe(9 * 60 + 50);
     expect(session.hasCollectedItem("notes")).toBe(true);
     expect(session.collectItem("notes")).toBe(false);
     expect(session.hasCollectedItem("token")).toBe(false);
@@ -144,18 +176,18 @@ describe("GameSession journey", () => {
     expect(session.depart()).toBe(true);
     expect(session.arrive()).toBe(true);
     expect(session.townId).toBe("eastwick");
-    expect(routesFrom(session.townId)).toEqual([eastwickToNorthbridge]);
+    expect(routesFrom(session.townId)).toEqual([eastwickToNorthbridge, eastwickToBrackwater]);
     expect(session.inventory).toEqual({ [ticketItemId(northbridgeToGreyhaven)]: 1 });
 
-    session.clock.setTotalMinutes(12 * 60 + 59);
+    session.clock.setTotalMinutes(11 * 60 + 29);
     expect(session.board(eastwickToNorthbridge)).toEqual({ kind: "ticket-required" });
     session.inventory = issueTicket(session.inventory, eastwickToNorthbridge);
-    expect(session.board(eastwickToNorthbridge)).toEqual({ kind: "confirmed", departure: 13 * 60 });
+    expect(session.board(eastwickToNorthbridge)).toEqual({ kind: "confirmed", departure: 11 * 60 + 30 });
     session.advanceRealTime(1_250);
     expect(session.depart()).toBe(true);
     expect(session.arrive()).toBe(true);
     expect(session.townId).toBe("northbridge");
-    expect(session.clock.totalMinutes).toBe(14 * 60);
+    expect(session.clock.totalMinutes).toBe(11 * 60 + 50);
     expect(session.inventory).toEqual({ [ticketItemId(northbridgeToGreyhaven)]: 1 });
   });
 });
