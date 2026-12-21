@@ -73,11 +73,14 @@ export class TownScene extends Phaser.Scene {
   private interactables: Interactable[] = [];
   private town!: TownLayout;
   private ticketBuilding?: TownBuilding;
+  private infoBuilding?: TownBuilding;
   private facing: Facing = "down";
   private dialogue: Dialogue | null = null;
   private ticketOffice: TicketOfficeView | null = null;
   private ticketDirection = 0;
   private ticketDoorLocked = false;
+  private infoOffice: TownSnapshot["infoOffice"] = null;
+  private infoDoorLocked = false;
   private interactPressed = false;
   private cancelPressed = false;
   private message = "";
@@ -98,6 +101,7 @@ export class TownScene extends Phaser.Scene {
     this.town = getTown(this.session.townId);
     this.colors = { ...COLORS, ...this.town.palette };
     this.ticketBuilding = this.town.buildings.find((building) => building.ticketOffice);
+    this.infoBuilding = this.town.buildings.find((building) => building.infoOffice);
     this.interactables = [];
     this.platformTrains = [];
     this.enemies = [];
@@ -106,6 +110,8 @@ export class TownScene extends Phaser.Scene {
     this.ticketOffice = null;
     this.ticketDirection = 0;
     this.ticketDoorLocked = false;
+    this.infoOffice = null;
+    this.infoDoorLocked = false;
     this.interactPressed = false;
     this.cancelPressed = false;
     this.facing = "down";
@@ -231,6 +237,24 @@ export class TownScene extends Phaser.Scene {
       this.updateTicketOffice(this.ticketOffice, pressedInteract, pressedCancel);
       return;
     }
+    if (this.infoOffice) {
+      if (pressedCancel && this.infoOffice === "map") {
+        this.infoOffice = "menu";
+      } else if (pressedCancel) {
+        this.infoOffice = null;
+        this.infoDoorLocked = this.cursors.up.isDown || this.keys.W.isDown;
+        this.facing = "down";
+        if (this.infoBuilding) {
+          this.player.body?.reset(this.infoBuilding.x, this.infoBuilding.y + this.infoBuilding.height / 2 + 14);
+        }
+      } else if (pressedInteract && this.infoOffice === "menu") {
+        this.infoOffice = "map";
+      } else {
+        return;
+      }
+      this.publish();
+      return;
+    }
     if (this.dialogue !== null) {
       if (this.dialogue.kind === "follow-up" && pressedCancel) {
         this.dialogue = null;
@@ -249,7 +273,10 @@ export class TownScene extends Phaser.Scene {
     let x = 0;
     let y = 0;
     const movingNorth = this.cursors.up.isDown || this.keys.W.isDown;
-    if (!movingNorth) this.ticketDoorLocked = false;
+    if (!movingNorth) {
+      this.ticketDoorLocked = false;
+      this.infoDoorLocked = false;
+    }
 
     if (this.cursors.left.isDown || this.keys.A.isDown) x--;
     if (this.cursors.right.isDown || this.keys.D.isDown) x++;
@@ -260,6 +287,15 @@ export class TownScene extends Phaser.Scene {
     else if (x !== 0) this.facing = x < 0 ? "left" : "right";
 
     const body = this.player.body;
+    const info = this.infoBuilding;
+    if (info && y < 0 && !this.infoDoorLocked && body &&
+        Math.abs(body.center.x - info.x) <= DOOR_WIDTH / 2 &&
+        Math.abs(body.top - (info.y + info.height / 2)) <= 1) {
+      this.player.setVelocity(0, 0);
+      this.infoOffice = "menu";
+      this.publish();
+      return;
+    }
     const office = this.ticketBuilding;
     if (office && y < 0 && !this.ticketDoorLocked && body &&
         Math.abs(body.center.x - office.x) <= DOOR_WIDTH / 2 &&
@@ -467,7 +503,7 @@ export class TownScene extends Phaser.Scene {
     sprite.body?.setSize(12, 12);
     this.physics.add.collider(sprite, this.obstacles);
     this.physics.add.overlap(this.player, sprite, () => {
-      if (!this.dialogue && !this.ticketOffice && !this.session.trip) {
+      if (!this.dialogue && !this.ticketOffice && !this.infoOffice && !this.session.trip) {
         this.player.body?.reset(this.town.arrivalSpawn.x, this.town.arrivalSpawn.y);
         this.message = "Driven back to the station. Face an enemy and press E to use a ward stone.";
         this.publish();
@@ -479,7 +515,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private updateEnemies() {
-    const paused = this.dialogue || this.ticketOffice || this.session.trip;
+    const paused = this.dialogue || this.ticketOffice || this.infoOffice || this.session.trip;
     for (const { sprite, target, homeX, homeY } of this.enemies) {
       if (!sprite.active) continue;
       target.x = sprite.x;
@@ -625,7 +661,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private touchTrain(route: Readonly<RailwayRoute>) {
-    if (this.dialogue || this.ticketOffice) return;
+    if (this.dialogue || this.ticketOffice || this.infoOffice) return;
 
     const result = this.session.board(route);
     if (result?.kind === "confirmed") {
@@ -755,6 +791,8 @@ export class TownScene extends Phaser.Scene {
       message: this.message,
       dialogue: this.dialogue,
       ticketOffice: this.ticketOffice,
+      infoOffice: this.infoOffice,
+      townId: this.town.id,
       notebook: this.session.notebook,
       inventory: inventoryToList(this.session.inventory, ITEM_LABELS),
       placeName: this.town.name,

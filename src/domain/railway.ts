@@ -105,6 +105,30 @@ export function routesFrom(originTownId: string): readonly Readonly<RailwayRoute
   return railwayRoutes.filter((route) => route.originTownId === originTownId);
 }
 
+export type RailwayMapTown = { id: string; name: string };
+export type RailwayMapConnection = { from: string; to: string };
+
+// The map represents physical connections once, even when trains run both ways.
+export function railwayMapNetwork(routes: readonly Readonly<RailwayRoute>[] = railwayRoutes): {
+  towns: RailwayMapTown[];
+  connections: RailwayMapConnection[];
+} {
+  const towns = new Map<string, string>();
+  const connections = new Map<string, RailwayMapConnection>();
+  for (const route of routes) {
+    towns.set(route.originTownId, route.origin);
+    towns.set(route.destinationTownId, route.destination);
+    const key = [route.originTownId, route.destinationTownId].sort().join(':');
+    if (!connections.has(key)) {
+      connections.set(key, { from: route.originTownId, to: route.destinationTownId });
+    }
+  }
+  return {
+    towns: [...towns].map(([id, name]) => ({ id, name })),
+    connections: [...connections.values()],
+  };
+}
+
 export function routeById(id: string): Readonly<RailwayRoute> | undefined {
   return railwayRoutes.find((route) => route.id === id);
 }

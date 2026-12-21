@@ -211,6 +211,14 @@ This log captures **why** Greyhaven's direction was chosen. It is not a list of 
 
 ---
 
+## D-018 — Walk-in railway information offices
+
+**Status:** Confirmed
+
+**Decision:** Information offices open a counter menu when the player enters the door. The railway map shows every connected town, direct tracks and the current location.
+
+**Why:** Players can plan transfers before choosing a ticket. The map uses the route definitions so changes to services stay reflected in the display. Its layout is schematic and does not represent distance.
+
 ## Open questions to resolve through implementation or playtesting
 
 - What specific event or clue starts the mystery?

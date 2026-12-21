@@ -132,6 +132,41 @@ h1 {
 .ticket-controls kbd {
   margin-bottom: 0;
 }
+.info-office .ticket-controls {
+  margin-top: 8px;
+}
+.railway-map {
+  display: block;
+  width: 100%;
+  max-height: 70%;
+  border: 1px solid #59645a;
+  background: #202a26;
+}
+.railway-map line {
+  stroke: #91a38d;
+  stroke-width: 2;
+}
+.railway-map rect {
+  fill: #d0c49d;
+  stroke: #202a26;
+  stroke-width: 2;
+}
+.railway-map text {
+  fill: #e8e5d9;
+  font: 10px monospace;
+}
+.railway-map .current-town rect {
+  fill: #f0d99c;
+}
+.railway-map .current-town text,
+.map-legend span {
+  fill: #f0d99c;
+  color: #f0d99c;
+}
+.map-legend {
+  margin: 4px 0 0;
+  font: 11px/1.4 monospace;
+}
 .dialogue-box {
   position: absolute;
   inset: auto 3% 4%;

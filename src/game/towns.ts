@@ -17,6 +17,7 @@ export type TownBuilding = {
   height: number;
   label: string;
   ticketOffice?: boolean;
+  infoOffice?: boolean;
 };
 
 export type TownLayout = {
@@ -71,7 +72,7 @@ const greyhaven: TownLayout = {
     vertical: { x: 292, width: 40 },
   },
   buildings: [
-    { x: 115, y: 105, width: 48, height: 40, label: "STORE" },
+    { x: 115, y: 105, width: 48, height: 40, label: "INFO", infoOffice: true },
     { x: 260, y: 105, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
     { x: 521, y: 105, width: 64, height: 44, label: "STATION" },
     { x: 110, y: 325, width: 48, height: 40, label: "INN" },
@@ -146,7 +147,7 @@ const northbridge: TownLayout = {
     { x: 80, y: 88, width: 48, height: 40, label: "MILL" },
     { x: 159, y: 88, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
     { x: 294, y: 100, width: 60, height: 40, label: "STATION" },
-    { x: 390, y: 226, width: 48, height: 40, label: "HALL" },
+    { x: 390, y: 226, width: 48, height: 40, label: "INFO", infoOffice: true },
     { x: 90, y: 230, width: 48, height: 40, label: "HOUSE" },
   ],
   trees: [
@@ -197,7 +198,7 @@ const eastwick: TownLayout = {
     { x: 91, y: 84, width: 48, height: 40, label: "TICKETS", ticketOffice: true },
     { x: 248, y: 100, width: 64, height: 40, label: "STATION" },
     { x: 331, y: 219, width: 56, height: 48, label: "SIGNAL" },
-    { x: 106, y: 226, width: 48, height: 36, label: "WORKSHOP" },
+    { x: 106, y: 226, width: 48, height: 36, label: "INFO", infoOffice: true },
   ],
   trees: [
     { x: 39, y: 60 },
@@ -247,7 +248,7 @@ const brackwater: TownLayout = {
     { x: 114, y: 105, width: 50, height: 38, label: "TICKETS", ticketOffice: true },
     { x: 280, y: 105, width: 60, height: 40, label: "STATION" },
     { x: 377, y: 223, width: 72, height: 42, label: "TIDE OFFICE" },
-    { x: 106, y: 230, width: 62, height: 42, label: "NET SHED" },
+    { x: 106, y: 230, width: 62, height: 42, label: "INFO", infoOffice: true },
   ],
   trees: [{ x: 50, y: 133 }, { x: 430, y: 145 }, { x: 180, y: 249 }],
   people: [],
@@ -281,6 +282,7 @@ const blackReef: TownLayout = {
     { x: 91, y: 100, width: 50, height: 38, label: "TICKETS", ticketOffice: true },
     { x: 266, y: 103, width: 60, height: 40, label: "STATION" },
     { x: 93, y: 219, width: 54, height: 38, label: "RUINS" },
+    { x: 330, y: 255, width: 48, height: 38, label: "INFO", infoOffice: true },
   ],
   trees: [{ x: 34, y: 150 }, { x: 342, y: 140 }, { x: 316, y: 221 }],
   people: [],

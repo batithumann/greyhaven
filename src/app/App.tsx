@@ -3,6 +3,7 @@ import PhaserGame from '../game/PhaserGame';
 import { canAskFollowUp, clues, followUps, type ClueId, type FollowUpId } from '../domain/mystery';
 import { boardingWindow, routeById, trainApproachProgress } from '../domain/railway';
 import { formatClock } from '../domain/worldClock';
+import { InfoOffice } from './InfoOffice';
 
 export type Dialogue =
   | { kind: 'text'; text: string }
@@ -18,6 +19,8 @@ export type TownSnapshot = {
   message: string;
   dialogue: Dialogue | null;
   ticketOffice: TicketOfficeView | null;
+  infoOffice: 'menu' | 'map' | null;
+  townId: string;
   notebook: readonly ClueId[];
   placeName: string;
   placeEyebrow: string;
@@ -31,6 +34,8 @@ export default function App() {
     message: 'Welcome to Greyhaven. Explore the town.',
     dialogue: null,
     ticketOffice: null,
+    infoOffice: null,
+    townId: 'greyhaven',
     notebook: [],
     worldMinute: null,
     placeName: 'Greyhaven',
@@ -66,6 +71,7 @@ export default function App() {
         <div className="game-frame">
           <div className="game-view">
             <PhaserGame onSnapshot={handleSnapshot} />
+            {snapshot.infoOffice && <InfoOffice page={snapshot.infoOffice} townId={snapshot.townId} />}
             {ticketOffice && (
               <section className="ticket-office" aria-labelledby="ticket-office-title">
                 <h2 id="ticket-office-title">Ticket counter</h2>

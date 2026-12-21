@@ -115,6 +115,12 @@ Build a small, playable railway adventure: explore compact towns, gather clues, 
 
 **Verified:** A desktop browser run began at the inspection report, traveled through all five towns, checked boarding only after the train stopped, followed the tide manifest, used wards against a cultist and the altar, and returned to Eastwick with the seal recorded.
 
+## Milestone 7 — Railway information offices
+
+- [x] Add walk-in information offices to the five towns.
+- [x] Show a counter menu and a railway map with direct connections and the current town highlighted.
+- [x] Derive map connections from the route definitions and test reverse-route deduplication.
+
 ## Later
 
 - Infection propagation, deeper combat, stealth, and survival pressure while waiting for trains.

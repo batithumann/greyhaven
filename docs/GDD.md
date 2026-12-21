@@ -155,6 +155,8 @@ The player walks through the ticket office doorway to open a dedicated counter s
 
 The system should support future ticket prices or other requirements without implementing them now.
 
+Each town has an information office. Walking into its door opens a counter menu where the player can view a schematic map of all towns and their direct railway connections. The current town is highlighted. Escape returns to the menu and then to the street.
+
 ### 6.3 Timetables
 
 **Confirmed:** Trains follow fixed schedules.
